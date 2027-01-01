@@ -170,3 +170,37 @@ The repository identifies the author and may expose publication time. A station 
 Migration 0004 adds `checkins`. Treat its link to a private report and pending changes as private. Each confirmed operation stores its target before PDS access. After an interruption, the displayed unconfirmed payload is the intended version. Review and retry to compare it with the remote record. Matching content or a missing record on removal finishes locally. Changes use the previous CID as a write condition. A conflicting third-party edit blocks the write and requires review at the provider. There is no background retry or continuous synchronization.
 
 Turning off the flag or reverting the web build hides management controls. Preserve the table for recovery. Rollback cannot retract records already published. No live provider or namespace ownership check is included.
+
+## Public check-in index
+
+After the fixture setup above, run `npm run check:indexer` and `node --test tests/indexer.mjs`. The tests use temporary tables on the loopback database, synthetic Jetstream frames and a mock PDS. They require neither credentials nor a running web server.
+
+Run one consumer per database. Supply a trusted Jetstream JSON WebSocket endpoint with the v1 subscribe contract, including its subscribe path. Use only controlled providers with synthetic accounts during development.
+
+```bash
+npm run indexer -- follow "$JETSTREAM_URL"
+```
+
+The consumer requests `test.evolve.checkin`. It starts at the live tail on first use and reconnects with five seconds of overlap. Each transaction commits the event and high-water mark together. Queue saturation (256 frames), an oversized frame or a minute of silence triggers reconnect with backoff. Sustained overload can prevent catch-up. The feed is trusted and signatures are not verified locally.
+
+Inspect a station by its internal UUID. Only validated public fields are stored in the index. URI and revision survive invalid updates and deletes to suppress stale replay. The station lookup joins source IDs at read time, skips hidden and inactive records and never adds local publication receipts or private reports. Unknown stations become eligible after import.
+
+```bash
+npm run indexer -- station "$STATION_UUID"
+npm run indexer -- reconcile "$PDS_ORIGIN" "$AUTHOR_DID"
+```
+
+For initial backfill or a gap beyond retention, independently verify the author's current HTTPS PDS origin from their DID document (no trailing slash). Run reconcile for each known affected DID while following the stream. This cannot discover authors missed entirely during an outage. Reconciliation checks repo status, reads up to ten pages of 100 records each (2 MB per response, 30 seconds total) and checks the revision again. Retry if a page fails or the revision changes. Incomplete scans leave the index untouched. A stable snapshot replaces that author's older state, preserving newer stream writes. Inactive accounts are suppressed. Reconciliation does not advance the stream cursor.
+
+### Operator moderation
+
+These commands require trusted database access. Use the authenticated reporter's DID for flag intake. Never expose these commands directly to a browser. A reporter can flag a given URI once and submit up to five flags per rolling hour. The queue shows the top 100 by count. Flags do not automatically hide reports.
+
+```bash
+npm run indexer -- flag "$RECORD_URI" "$REPORTER_DID"
+npm run indexer -- flags
+npm run indexer -- hide "$RECORD_URI"
+npm run indexer -- unhide "$RECORD_URI"
+```
+
+Migration 0005 is additive. Stop the consumer to roll back and retain the tables. Keep `hidden_records` and `record_flags` independent of any index rebuild. Hiding affects only Evolve's view and leaves the author's repository unchanged.
