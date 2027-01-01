@@ -1,3 +1,4 @@
+import { parseFilters } from "../../../lib/filters";
 import { error, json } from "@sveltejs/kit";
 import { stationsInBounds, type Bounds } from "@evolve/database";
 import type { RequestHandler } from "./$types";
@@ -26,8 +27,9 @@ export const GET: RequestHandler = async ({ url }) => {
   const limit = Number(url.searchParams.get("limit") ?? 500);
   if (!Number.isInteger(limit) || limit < 1 || limit > 500)
     error(400, "Limit must be between 1 and 500");
+  const filters = parseFilters(url.searchParams);
   try {
-    return json(await stationsInBounds(bounds, limit));
+    return json(await stationsInBounds(bounds, limit, filters));
   } catch {
     error(503, "Station data unavailable");
   }
