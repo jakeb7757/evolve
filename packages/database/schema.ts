@@ -37,6 +37,7 @@ export const runs = pgTable("import_runs", {
   source: text().default("fixture").notNull(),
   updatedAt: timestamp("source_updated_at", { withTimezone: true }),
   report: jsonb(),
+  leaderboard: jsonb(),
   digest: text().notNull().unique(),
   dataDate: date("data_date").notNull(),
   importedAt: timestamp("imported_at", { withTimezone: true })
@@ -169,6 +170,7 @@ export const publicRecords = pgTable(
     uri: text().primaryKey(),
     did: text().notNull(),
     rev: text().notNull(),
+    createdUs: bigint("created_us", { mode: "number" }),
     record: jsonb(),
   },
   (t) => [index("public_records_did").on(t.did)],

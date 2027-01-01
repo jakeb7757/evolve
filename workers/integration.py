@@ -45,7 +45,7 @@ class RefreshTests(unittest.TestCase):
         self.enterContext(self.db.transaction(force_rollback=True))
         self.client = Mock()
         self.client.fetch_network_catalog.return_value = [
-            {"key": "Tesla"}, {"key": "Electrify America"},
+            {"key": "Tesla", "last_import_date": "2026-07-25"}, {"key": "Electrify America"},
             {"key": "IONNA"}, {"key": "FCN", "date_removed": "2025-01-01"},
         ]
         self.client.fetch_last_updated.return_value = "2026-07-27T10:00:00Z"
@@ -61,6 +61,21 @@ class RefreshTests(unittest.TestCase):
             SELECT run_id, external_id, station_id, ports, power FROM station_snapshots
             JOIN source_ids USING (station_id) WHERE namespace='nlr' ORDER BY run_id, external_id
         """).fetchall()
+
+    def test_leaderboard_threshold_and_catalog(self):
+        alpha = self.content.splitlines()[1]
+        extras = [alpha.replace("1001,", f"{n},", 1) for n in range(2000, 2008)]
+        self.csv.return_value = self.content.rstrip() + "\n" + "\n".join(extras)
+        run = self.run_import()["run"]
+        ranked, small = self.db.execute(
+            "SELECT leaderboard FROM import_runs WHERE id=%s", (run,)
+        ).fetchone()[0]
+        self.assertEqual(ranked["network_key"], "Tesla")
+        self.assertEqual(ranked["site_count"], 10)
+        self.assertEqual(ranked["source_network_last_import_date"], "2026-07-25")
+        self.assertIsNotNone(ranked["infrastructure_score"])
+        self.assertIsNone(small["infrastructure_score"])
+        self.assertEqual(small["power_data_coverage"], 50)
 
     def test_publishing(self):
         self.assertEqual(self.run_import(dry_run=True)["mapped"], 4)

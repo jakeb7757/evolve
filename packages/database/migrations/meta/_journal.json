@@ -43,6 +43,13 @@
       "when": 1798839407930,
       "tag": "0005_tough_nova",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798839962301,
+      "tag": "0006_legal_tiger_shark",
+      "breakpoints": true
     }
   ]
 }
