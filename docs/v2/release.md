@@ -1,6 +1,6 @@
 # Release rehearsal
 
-**Hold production.** Keep Django serving traffic. This drill exercises a built Node server on loopback, disposable Docker PostGIS and an independent in-memory Django database. It creates no cloud resources. CI runs only for pull requests targeting v2.
+**Hold production.** This drill exercises a built Node server on loopback and a disposable PostGIS database in Docker. The previous deployment is managed separately. It creates no cloud resources. CI runs only for pull requests targeting v2.
 
 ## Repeat from a clean checkout
 
@@ -9,7 +9,7 @@ Use Node 26.5, Python 3.12 and a local Docker engine with linux/amd64 support. S
 ```bash
 npm ci
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -r infrastructure/requirements.txt
+.venv/bin/python -m pip install -r workers/requirements.txt
 npx playwright install chromium --only-shell
 npm run check
 npm run check:indexer
@@ -17,7 +17,7 @@ npm run build
 .venv/bin/python -m infrastructure.rehearse
 ```
 
-The harness generates its own connection, migrates a fresh database, tests workers and browsers, and stops its auto-removing container on exit. No production arguments, API keys, real PDS or stream are needed. The custom-format dump stays in memory. Expected failures include invalid requests, readiness with no active vehicles and missing NLR alerts. A successful run ends with the Django fallback check and exits zero.
+The harness generates its own connection, migrates a fresh database, tests workers and browsers, and stops its auto-removing container on exit. No production arguments, API keys, real PDS or stream are needed. The custom-format dump stays in memory. Expected failures include invalid requests, readiness with no active vehicles and missing NLR alerts. A successful run verifies searches and indexer recovery on both the restarted database and the restored copy, then exits zero.
 
 ## Measurements and hosting decision
 
@@ -59,12 +59,12 @@ Use the [v1 surface inventory](README.md#remaining-v1-inventory-before-cutover) 
 | StationStatus | Count matches by nrel_station_id only. Retain historical reports in restricted v1 storage. Never convert them into public records, private DID claims or aggregate evidence. |
 | Level2CalculatorSubmission, users, permissions, admin log, sessions | Keep submissions and audit history restricted under the approved retention policy. Expire sessions. Require new sign-in. Any future link needs proof of both accounts and explicit consent. Never infer from handles or email. |
 
-The synthetic Django drill reconciles four statuses to three matches across two distinct station UUIDs and one retired key using the fixture namespace. One EPA ID survives and two are added. Zero legacy reports enter v2. Re-run these comparisons on an authorized sanitized snapshot before launch, including network totals, duplicate IDs, null owners and conflicting mappings.
+The drill compares synthetic source IDs directly against v2. It reconciles four station references to three matches across two distinct station UUIDs and one retired key using the fixture namespace. One EPA ID survives and two are added. Zero legacy reports enter v2. Re-run these comparisons on an authorized sanitized snapshot before launch, including network totals, duplicate IDs, null owners and conflicting mappings.
 
 1. Freeze v1 writes, scheduled jobs and admin changes. Record cutoff, revisions, counts and last successful imports. Take encrypted off-site backups of both databases. Proposed targets are 15 minutes of data loss at most and recovery within one hour. Require continuous WAL/PITR and daily snapshots retained 30 days, subject to privacy review. Test monthly on a separate cluster.
 2. Restore to a new isolated destination with outbound publication disabled. Verify roles, migration history, counts, station mappings, owner isolation, moderation and checkpoints. Drain old processes. Smoke-test the candidate read-only before changing traffic.
 3. Preserve calculator, Fit and network paths. Temporarily redirect GET /stations/ to / without location parameters. Keep legacy detail, embed and dropdown routes on v1 until replaced. Reject obsolete POSTs with maintenance guidance. Test trailing slashes and existing links at the proxy.
-4. On private data exposure, mismatched mappings, missing writes, persistent failed probes or failed sign-in, close writes immediately. Stop publishing, follower and jobs. Preserve the v2 database and audit cutoff. Route back to the pinned Django revision and original database. Verify calculator, login and legacy counts before reopening v1. The drill switches back to the Django test client after stopping Node. It does not exercise a cloud traffic change.
+4. On private data exposure, mismatched mappings, missing writes, persistent failed probes or failed sign-in, close writes immediately. Stop publishing, follower and jobs. Preserve the v2 database and audit cutoff. Route back to the pinned Django revision and original database. Verify calculator, login and legacy counts before reopening v1. Test the Django fallback and traffic switch separately in the deployment repository. This drill validates v2 recovery only.
 5. If v2 accepted writes, preserve them encrypted and restricted. Reconcile by DID and record URI/CID before resuming. Never overwrite the primary from an older dump, replay publication blindly or move private reports into Django. Remote records may persist through rollback. Provide owners a removal path and notify affected users.
 
 ## Launch gates for Jake

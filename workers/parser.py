@@ -238,7 +238,7 @@ def parse_station_csv(
         }
         if len(row_network_keys) > 1:
             report.conflicting_network_stations += 1
-        # Django keeps its original aggregation behavior unless quarantine is requested.
+        # Quarantine conflicting station IDs when the caller collects conflicts.
         if conflicts is not None:
             fields = ("network_key", "latitude", "longitude", "street_address")
             for key in fields:

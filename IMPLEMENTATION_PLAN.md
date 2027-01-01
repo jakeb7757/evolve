@@ -6,7 +6,7 @@
 
 Follow [AGENTS.md](AGENTS.md). Each numbered item below is one proposed PR and one decision for Jake. Numbers are plan IDs, independent of GitHub's PR numbers. Start with PR 01 and stop for review. A request to implement the plan authorizes the current increment only. Pull the base before every new branch. Do not implement later milestones in advance.
 
-Use `v2` as the integration base. Keep Django on `master` deployable until an explicitly approved cutover. Do not change the default branch, run production jobs, or retire the old app during development. Verify Cloud Build trigger scope before publishing changes that could affect deployments. Existing `cloudbuild.yaml` includes migrations and service deployment.
+Use `v2` as the integration base. After PR 09, Django maintenance moved outside the v2 tree. References to Django files below describe the original port. Both station and vehicle fixtures now live in `workers`. Keep `master` and the separate deployment unchanged. Production launch and default branch changes require separate approval.
 
 ## Target architecture
 

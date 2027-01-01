@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: python -m pip install -r infrastructure/requirements.txt
+      - run: python -m pip install -r workers/requirements.txt
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run check && npm run check:indexer && npm run build
       - run: python -m infrastructure.rehearse

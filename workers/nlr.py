@@ -1,4 +1,4 @@
-"""Shared server-side NLR client for Django and the v2 worker."""
+"""Server-side NLR client for station imports."""
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry

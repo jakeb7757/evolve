@@ -10,7 +10,6 @@ import time
 from contextlib import contextmanager
 from urllib.error import HTTPError
 from urllib.request import urlopen
-from unittest.mock import patch
 
 import psycopg
 
@@ -81,29 +80,9 @@ def search(base):
     return station["id"]
 
 
-def legacy(db):
-    # Use real Django models, but never open the developer's SQLite file.
-    import django
-    from django.conf import settings
-    from django.core.management import call_command
-    from django.test import Client
-
-    os.environ.update(DJANGO_SETTINGS_MODULE="evolve.settings.local", SECRET_KEY="synthetic",
-                      NLR_API_KEY="", NREL_API_KEY="")
-    with patch("dotenv.load_dotenv"):
-        settings.DATABASES["default"]["NAME"] = ":memory:"
-    django.setup()
-    from evolve_site.models import StationStatus, FuelEconomyVehicle
-    call_command("migrate", verbosity=0)
-    for key in ("1001", "1001", "1002", "retired"):
-        StationStatus.objects.create(nrel_station_id=key, status="Working")
-    FuelEconomyVehicle.objects.create(fueleconomy_id=50001, model_year=2026,
-                                     manufacturer="Example Motors", model="Long Range",
-                                     combined_kwh_per_100_miles=30)
-    client = Client(HTTP_HOST="localhost")
-    assert client.get("/calculator/").status_code == 200
-    # Only crosswalk source keys. Never copy the statuses or infer account ownership.
-    keys = list(StationStatus.objects.order_by("pk").values_list("nrel_station_id", flat=True))
+def reconcile_source_ids(db):
+    # Synthetic legacy keys only. Never import reports or infer account ownership.
+    keys = ["1001", "1001", "1002", "retired"]
     rows = db.execute("""
         SELECT key, station_id FROM unnest(%s::text[]) AS old(key)
         LEFT JOIN source_ids ON namespace='fixture' AND external_id=key
@@ -112,19 +91,13 @@ def legacy(db):
     assert len(rows) == len(keys) == 4 and set(mapped) == {"1001", "1002"}
     assert len(set(mapped.values())) == 2
     assert [key for key, station in rows if not station] == ["retired"]
-    ids = list(FuelEconomyVehicle.objects.values_list("fueleconomy_id", flat=True))
-    assert db.execute("SELECT count(*) FROM vehicles WHERE epa_id=ANY(%s)", (ids,)).fetchone() == (1,)
+    assert db.execute("SELECT count(*) FROM vehicles WHERE epa_id=50001").fetchone() == (1,)
     assert db.execute("SELECT count(*) FROM vehicles").fetchone() == (3,)
     for table in ("private_reports", "checkins", "public_records"):
         assert db.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
     print("Legacy: 3/4 matched, one retired, EPA 1 retained + 2 new, no reports copied")
 
-    def rollback():
-        assert client.get("/calculator/").status_code == 200
-        assert list(StationStatus.objects.order_by("pk").values_list("nrel_station_id", flat=True)) == keys
-        print("Django fallback served calculator with intact legacy statuses")
-
-    return rollback, str(mapped["1001"])
+    return str(mapped["1001"])
 
 
 def main(container, url, password):
@@ -148,7 +121,7 @@ def main(container, url, password):
             start = time.monotonic()
             run(sys.executable, "-m", *job, env=env("evolve_import"))
             print(job[0], round(time.monotonic()-start, 2), "seconds")
-        rollback, station = legacy(db)
+        station = reconcile_source_ids(db)
         run(sys.executable, "-m", "unittest", "workers.integration", "workers.test_scoring",
             "workers.test_vehicles", env=env())
         with web(env("evolve_web")) as base:
@@ -188,7 +161,6 @@ def main(container, url, password):
         with web(env("evolve_web", name)) as base:
             assert search(base) == station
         run("node", "infrastructure/pulse.mjs", "--resume", env=env("evolve_index", name))
-    rollback()
 
 
 def docker_ready(url):
