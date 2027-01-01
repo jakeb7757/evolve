@@ -1,5 +1,6 @@
 import {
   pgTable,
+  jsonb,
   uuid,
   text,
   integer,
@@ -28,6 +29,9 @@ export const sources = pgTable(
 
 export const runs = pgTable("import_runs", {
   id: integer().generatedAlwaysAsIdentity().primaryKey(),
+  source: text().default("fixture").notNull(),
+  updatedAt: timestamp("source_updated_at", { withTimezone: true }),
+  report: jsonb(),
   digest: text().notNull().unique(),
   dataDate: date("data_date").notNull(),
   importedAt: timestamp("imported_at", { withTimezone: true })

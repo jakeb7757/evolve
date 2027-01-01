@@ -9,23 +9,33 @@ export async function stationsInBounds(
   limit: number,
 ) {
   const rows = await db`
- SELECT station_id as id, ST_X(location) as x, ST_Y(location) as y,
- namespace as source, external_id as "externalId", data_date::text as "dataDate",
- name, address, network, ports, ccs, chademo, j3400, mcs, power
- FROM station_snapshots s
- JOIN source_ids USING (station_id)
- JOIN import_runs r ON r.id=s.run_id
- WHERE namespace='fixture' AND run_id=(SELECT MAX(id) FROM import_runs)
- AND location && ST_MakeEnvelope(${west},${south},${east},${north},4326)
- ORDER BY station_id LIMIT ${limit + 1}`;
+ SELECT r.source, r.data_date::text AS "dataDate", stations.*
+ FROM (
+   SELECT id, source, data_date FROM import_runs
+   ORDER BY (source='nlr') DESC, id DESC LIMIT 1
+ ) r
+ LEFT JOIN LATERAL (
+   SELECT station_id AS id, ST_X(location) AS x, ST_Y(location) AS y,
+          external_id AS "externalId", name, address, network, ports,
+          ccs, chademo, j3400, mcs, power
+   FROM station_snapshots JOIN source_ids USING (station_id)
+   WHERE namespace=r.source AND run_id=r.id
+     AND location && ST_MakeEnvelope(${west},${south},${east},${north},4326)
+   ORDER BY station_id LIMIT ${limit + 1}
+ ) stations ON true
+ ORDER BY stations.id`;
   return {
+    source: rows[0]?.source ?? null,
     type: "FeatureCollection",
     truncated: rows.length > limit,
-    features: rows.slice(0, limit).map(({ id, x, y, ...properties }) => ({
-      type: "Feature",
-      id,
-      geometry: { type: "Point", coordinates: [x, y] },
-      properties,
-    })),
+    features: rows
+      .filter((row) => row.id)
+      .slice(0, limit)
+      .map(({ id, x, y, ...properties }) => ({
+        type: "Feature",
+        id,
+        geometry: { type: "Point", coordinates: [x, y] },
+        properties,
+      })),
   };
 }

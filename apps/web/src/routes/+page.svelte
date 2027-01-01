@@ -23,6 +23,7 @@
   let container: HTMLDivElement;
   let map: StationMap;
   let markers: Marker[] = [];
+  let source = $state<string>();
   let selected = $state<Station>();
   let status = $state("Loading stations…");
   let failed = $state(false);
@@ -71,6 +72,8 @@
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (controller.signal.aborted) return;
+      if (source !== data.source) select();
+      source = data.source;
       markers.forEach((m) => m.remove());
       markers = [];
       const index = new Supercluster<Station>({ radius: 62 }).load(
@@ -202,7 +205,7 @@
     <span
       class="ml-auto rounded-full bg-[#cefa65] px-3 py-1 text-xs font-bold text-[#103836]"
     >
-      Demo data
+      {source === "nlr" ? "NLR" : source === "fixture" ? "Demo data" : "—"}
     </span>
   </header>
   <div class="relative min-h-0 flex-1 bg-[#e6ede8]">
@@ -218,7 +221,7 @@
           class="ml-3 h-11 text-teal-800 underline"
           onclick={() => map && reset()}
         >
-          Show all
+          {source === "nlr" ? "Reset view" : "Show all"}
         </button>{/if}
       {#if tileError}<p class="pb-2 text-xs">Some map tiles unavailable</p>{/if}
     </div>
@@ -273,7 +276,11 @@
         <p
           class="order-last w-full border-t border-slate-200 pt-2 text-xs text-slate-600"
         >
-          Source: {selected.source} #{selected.externalId} · Demo revision {selected.dataDate}
+          Source: {selected.source} #{selected.externalId} · {selected.source ===
+          "nlr"
+            ? "Dataset"
+            : "Demo revision"}
+          {selected.dataDate}
         </p>
       </div>
     </section>
