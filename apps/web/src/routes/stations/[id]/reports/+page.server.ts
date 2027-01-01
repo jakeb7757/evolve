@@ -1,6 +1,18 @@
+import { randomUUID } from "node:crypto";
+import { enabled } from "../../../../lib/server/checkins";
+import {
+  collection,
+  preview,
+} from "../../../../../../../packages/lexicons/checkin";
 import { loginDelay } from "../../../../lib/server/oauth-limits";
 import { error, fail, redirect } from "@sveltejs/kit";
-import { deleteReport, privateReports, saveReport } from "@evolve/database";
+import {
+  checkins,
+  type Intent,
+  deleteReport,
+  privateReports,
+  saveReport,
+} from "@evolve/database";
 import { current, login, origin, signOut } from "../../../../lib/server/auth";
 import { stationById } from "../station.server";
 import { parse } from "./observation";
@@ -22,6 +34,9 @@ export const load: PageServerLoad = async ({
     station,
     did,
     loginUrl: url.origin === origin ? null : origin + url.pathname,
+    sharing: enabled && url.origin === origin,
+    status: url.searchParams.get("checkin"),
+    publicCopies: did && enabled ? await checkins(did, params.id) : [],
     reports: did ? await privateReports(did, params.id) : [],
   };
 };
@@ -55,6 +70,75 @@ async function mutate(
 }
 
 export const actions: Actions = {
+  async share({ request, cookies, params, url, getClientAddress }) {
+    if (!enabled || url.origin !== origin) error(404);
+    const owner = await current(cookies);
+    if (!owner) error(401);
+    const form = await request.formData();
+    if (form.get("account") !== owner || form.get("confirm") !== "yes")
+      error(400);
+    const station = params.id;
+    const { station: place } = await stationById(station);
+    const copies = await checkins(owner, station);
+    const existing = copies.find((c) => c.key === form.get("key"));
+    const stale = () =>
+      fail(409, {
+        message:
+          "This check-in changed. Review the latest preview and try again.",
+      });
+    if (
+      (form.get("key") && !existing) ||
+      String(existing?.revision ?? -1) !== form.get("revision")
+    )
+      return stale();
+    const mode = form.get("mode");
+    let intent: Intent;
+    if (mode === "publish") {
+      const report = (await privateReports(owner, station)).find(
+        (r) => r.id === form.get("id"),
+      );
+      if (
+        !place ||
+        !report ||
+        existing?.pending ||
+        copies.find((c) => c.report === report.id) !== existing
+      )
+        return stale();
+      const record = preview(place, report, form.get("wait") === "yes");
+      if (JSON.stringify(record) !== form.get("preview")) return stale();
+      const key = existing?.key ?? randomUUID();
+      intent = {
+        owner,
+        station,
+        record,
+        key,
+        report: report.id,
+        revision: existing?.revision ?? -1,
+        uri: `at://${owner}/${collection}/${key}`,
+        action: "put",
+      };
+    } else {
+      if (
+        !existing ||
+        !(mode === "delete" || (mode === "retry" && existing.pending === "put"))
+      )
+        return stale();
+      intent = {
+        ...existing,
+        owner,
+        station,
+        action: mode === "delete" ? "delete" : "put",
+      };
+    }
+    if (loginDelay(getClientAddress()))
+      return fail(429, { message: "Try again in a minute." });
+    const target = await login(cookies, owner, station, intent).catch(
+      () => null,
+    );
+    if (!target)
+      return fail(400, { message: "Couldn’t reach your provider. Try again." });
+    redirect(303, target, { external: true });
+  },
   async login({ request, cookies, params, url, getClientAddress, setHeaders }) {
     if (url.origin !== origin) error(400);
     const delay = loginDelay(getClientAddress());

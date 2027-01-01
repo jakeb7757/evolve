@@ -130,3 +130,21 @@ export const reports = pgTable(
   },
   (t) => [index("owner_station_time").on(t.owner, t.station, t.observed)],
 );
+
+export const checkins = pgTable("checkins", {
+  key: uuid().defaultRandom().primaryKey(),
+  owner: text()
+    .notNull()
+    .references(() => accounts.did),
+  station: uuid()
+    .notNull()
+    .references(() => stations.id),
+  report: uuid()
+    .unique()
+    .references(() => reports.id, { onDelete: "set null" }),
+  uri: text().unique().notNull(),
+  cid: text(),
+  record: jsonb().notNull(),
+  pending: text(),
+  revision: integer().default(0).notNull(),
+});

@@ -1,5 +1,6 @@
 <script lang="ts">
   import "../../../../app.css";
+  import Share from "./Share.svelte";
   import { outcomes, units } from "./observation";
   import type { PageProps } from "./$types";
   let { data, form, params }: PageProps = $props();
@@ -111,8 +112,8 @@
       </a>
       <h1 class="mt-5 text-3xl font-bold tracking-tight">My private reports</h1>
       <p class="mt-2 text-sm">
-        Only you can see these reports. Nothing is posted to ATProto or added to
-        public statistics.
+        Only you can see these reports. Saving, editing or deleting a private
+        report never changes a public check-in.
       </p>
     </div>
   </header>
@@ -132,6 +133,44 @@
           Sign out
         </button>
       </form>
+      {#if data.sharing}
+        <section id="public">
+          {#if data.status === "uncertain"}
+            <p role="alert" class="rounded-xl bg-amber-100 p-4">
+              We couldn’t confirm the change. Check the status below before
+              retrying. If another app changed the record, review it with your
+              provider.
+            </p>
+          {:else if data.status === "saved"}
+            <p role="status" class="rounded-xl bg-teal-100 p-4">
+              Public check-ins updated.
+            </p>
+          {/if}
+          {#if data.publicCopies.length}
+            <h2 class="my-4 text-xl font-bold">Public check-ins</h2>
+            {#each data.publicCopies as copy (copy.key)}
+              <article class="my-4 rounded-2xl bg-white p-5 shadow-sm">
+                <p class="font-bold">
+                  {copy.pending === "delete"
+                    ? "Removal unconfirmed"
+                    : copy.pending
+                      ? "Publication unconfirmed"
+                      : "Published"}
+                </p>
+                <p>
+                  {outcomes[copy.record.outcome as keyof typeof outcomes]}
+                  {copy.record.waitMinutes != null
+                    ? `· Wait ${copy.record.waitMinutes} min`
+                    : ""}
+                </p>
+                <p class="mt-2 break-all text-xs text-slate-600">{copy.uri}</p>
+                {#if copy.pending === "put"}<Share {data} {copy} />{/if}
+                <Share {data} {copy} remove />
+              </article>
+            {/each}
+          {/if}
+        </section>
+      {/if}
       {#if data.station}<section
           class="my-5 rounded-2xl bg-white p-5 shadow-sm"
         >
@@ -142,6 +181,9 @@
         History at this station ({data.reports.length})
       </h2>
       {#each data.reports as report (report.id)}
+        {const copy = $derived(
+          data.publicCopies.find((item) => item.report === report.id),
+        )}
         <section class="my-5 rounded-2xl bg-white p-5 shadow-sm">
           <h3 class="font-bold">
             {outcomes[report.outcome as keyof typeof outcomes]}
@@ -156,6 +198,9 @@
           <p class="my-2 whitespace-pre-wrap break-words">
             {report.notes ?? ""}
           </p>
+          {#if data.sharing && data.station && !copy?.pending}
+            <Share {data} {report} {copy} />
+          {/if}
           <details>
             <summary class="cursor-pointer py-3 font-bold underline">
               Edit report

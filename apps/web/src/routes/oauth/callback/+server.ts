@@ -19,10 +19,15 @@ export const GET: RequestHandler = async ({
         status: 429,
         headers: { ...headers, "retry-after": String(delay) },
       });
-    const station = await complete(cookies, url.searchParams);
+    const { station, status } = await complete(cookies, url.searchParams);
     return new Response(null, {
       status: 303,
-      headers: { ...headers, location: `/stations/${station}/reports` },
+      headers: {
+        ...headers,
+        location:
+          `/stations/${station}/reports` +
+          (status ? "?checkin=" + status + "#public" : ""),
+      },
     });
   } catch {
     return new Response(
