@@ -10,7 +10,7 @@ from .leaderboard import publish_scores
 from .parser import parse_station_csv
 
 DATABASE = os.getenv("EVOLVE_V2_DATABASE_URL", "postgresql://evolve_demo:evolve_demo@127.0.0.1:55432/evolve_v2")
-FIXTURE = Path(__file__).resolve().parents[1] / "evolve_site/test_fixtures/charging_units.csv"
+FIXTURE = Path(__file__).with_name("charging_units.csv")
 SOURCE = "fixture"
 
 
