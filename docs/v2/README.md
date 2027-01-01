@@ -94,3 +94,40 @@ Try [73000 with CCS and at least 150 kW](http://localhost:5173/?q=73000&connecto
 - **Use my location** requests a single browser fix on demand. The browser rounds to two decimal places before centering. The app does not persist the fix. Viewport requests to Evolve and visible OpenStreetMap tiles still reveal the approximate area. Denial leaves search and manual navigation available. Avoid logging query strings at deployment.
 
 [Desktop map and list](search-1366.png) · [Phone search and details](search-390.png)
+
+## Private charging reports
+
+Run the setup above with migration 0003. For sign-in use `npm run dev -w apps/web -- --host 127.0.0.1 --port 5173 --strictPort` and open [the loopback map](http://127.0.0.1:5173). Select a charger, open **Station page**, then **My private reports**. Sign in with a synthetic ATProto account. Enter observation times in UTC. Success and failure count as attempts. Busy, queued and untried describe observations only. Enter a price, currency code and billing unit together or leave all three empty. History, edits and deletion are specific to that station and account.
+
+The server sends the handle to identity resolution and requests the basic `atproto` scope. It stores the return station with the login challenge locally for up to ten minutes. A browser cookie binds the single-use challenge. The Node client validates the callback, then Evolve attempts grant revocation and discards the provider credentials. The independent seven-day session uses an HttpOnly cookie with only its digest stored in PostgreSQL. Sign out ends this browser session. Expired entries are rejected immediately and cleaned on subsequent logins. Handles can change without changing the account DID. Django accounts remain separate.
+
+The default `EVOLVE_AUTH_ORIGIN` is `http://127.0.0.1:5173`. For an HTTPS test host use its exact origin without a trailing slash, match adapter-node's `ORIGIN`, and make `/client-metadata.json` accessible. Keep OAuth query strings, cookies, private page paths and form bodies out of proxy and analytics logs. Live provider discovery, consent, cancellation, revocation and HTTPS callback behavior still need a synthetic-account check.
+
+### Offline account and report checks
+
+Use a separate fixture database and the built app. With dependencies and Chromium installed, run these commands from the root.
+
+```bash
+export EVOLVE_V2_PORT=55464
+export EVOLVE_V2_DATABASE_URL=postgresql://evolve_demo:evolve_demo@127.0.0.1:55464/evolve_v2
+docker compose -p evolve04 up -d --wait
+npm run migrate
+.venv/bin/python -m workers.load
+npm run build
+node tests/private/run.mjs
+docker compose -p evolve04 down
+```
+
+The script starts a loopback server on an ephemeral port. It substitutes provider discovery, token requests and issuer verification inside the test process only. It uses two synthetic DIDs and expires the second account's sessions. Set `REPORT_SCREENSHOTS=1` to refresh the [phone editor](report-390.png) and [desktop history](report-1366.png). Migration 0003 adds four tables. The previous build can run with these tables left in place. Protect their contents as private data.
+
+### OAuth resource limits and dependency review
+
+The ATProto Node client depends on Zod 3.25.76, covered by [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). Large validation workloads can exhaust memory. These controls reduce exposure while the dependency remains affected.
+
+- Discovery, identity and OAuth HTTP calls share the ATProto guarded transport. Each request has an eight-second deadline and a 64 KiB decoded response cap, including streamed error responses. A slow provider or a large identity document can cause sign-in to fail.
+- Each Node process allows six sign-in starts and twenty callbacks per client address per fixed minute, with separate process totals of 120 and 240. The adapter supplies client addresses. The limiter stores only keyed digests in memory. A 429 response includes the retry delay in seconds. Clients sharing an address share an allowance.
+- Process restarts reset counters and replicas have independent budgets. Before public deployment, verify trusted proxy address handling, set shared ingress limits, test provider compatibility and review residual risk. Small responses can still carry expensive inputs.
+
+Run `node --test tests/private/limits.mjs` offline for the transport and rate-limit checks. The private browser suite above also exercises both endpoint limits.
+
+For the weekly dependency review, compare `npm ls zod`, `npm audit --omit=dev` and `npm view @atproto/oauth-client-node version` with the advisory. When a supported release resolves the affected dependency chain, update the pinned packages and lockfile together, check the audit again and rerun the build and both private suites. Avoid overriding the SDK's declared Zod major version.

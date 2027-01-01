@@ -19,6 +19,13 @@
         {station.source === "fixture" ? "Demo data" : "Fast charger"}
       </h1>
       <Details selected={station} />
+      <a
+        class="mx-5 inline-block rounded-xl bg-teal-800 px-5 py-3 font-bold text-white"
+        data-sveltekit-reload
+        href={`/stations/${station.id}/reports`}
+      >
+        My private reports
+      </a>
     {:else}
       <h1 class="text-2xl font-bold">Station unavailable</h1>
       <p class="my-4">

@@ -101,3 +101,70 @@ export async function stationsInBounds(
       })),
   };
 }
+
+export async function storeLogin(
+  state: string,
+  browser: string,
+  payload: object,
+) {
+  await db`DELETE FROM login_states WHERE expires <= now()`;
+  await db`INSERT INTO login_states VALUES (${state},${browser},${db.json(payload as postgres.JSONValue)},now()+interval '10 minutes')`;
+}
+
+export async function consumeLogin(state: string, browser: string) {
+  const [row] =
+    await db`DELETE FROM login_states WHERE state=${state} AND browser=${browser} AND expires>now() RETURNING payload`;
+  return row?.payload;
+}
+
+export async function startSession(did: string, digest: string) {
+  await db.begin(async (tx) => {
+    await tx`DELETE FROM sessions WHERE expires <= now()`;
+    await tx`INSERT INTO accounts VALUES (${did}) ON CONFLICT DO NOTHING`;
+    await tx`INSERT INTO sessions VALUES (${digest},${did},now()+interval '7 days')`;
+  });
+}
+export async function owner(digest: string): Promise<string | null> {
+  const [row] =
+    await db`SELECT did FROM sessions WHERE digest=${digest} AND expires>now()`;
+  return row?.did ?? null;
+}
+export async function logout(digest: string) {
+  await db`DELETE FROM sessions WHERE digest=${digest}`;
+}
+
+export type Observation = Pick<
+  typeof import("./schema").reports.$inferInsert,
+  | "observed"
+  | "outcome"
+  | "wait"
+  | "peak"
+  | "price"
+  | "currency"
+  | "unit"
+  | "notes"
+>;
+export function privateReports(owner: string, station: string) {
+  return db<
+    ({ id: string } & Observation)[]
+  >`SELECT id,observed,outcome,wait,peak,price,currency,unit,notes FROM private_reports WHERE owner=${owner} AND station=${station} ORDER BY observed DESC`;
+}
+export async function saveReport(
+  owner: string,
+  station: string,
+  id: string,
+  data: Observation,
+) {
+  if (!id) {
+    await db`INSERT INTO private_reports ${db({ owner, station, ...data })}`;
+    return true;
+  }
+  const result =
+    await db`UPDATE private_reports SET ${db(data)} WHERE id=${id} AND owner=${owner} AND station=${station}`;
+  return result.count === 1;
+}
+export async function deleteReport(owner: string, station: string, id: string) {
+  const result =
+    await db`DELETE FROM private_reports WHERE id=${id} AND owner=${owner} AND station=${station}`;
+  return result.count === 1;
+}
