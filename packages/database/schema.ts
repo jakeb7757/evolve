@@ -24,7 +24,10 @@ export const sources = pgTable(
       .notNull()
       .references(() => stations.id),
   },
-  (t) => [primaryKey({ columns: [t.namespace, t.externalId] })],
+  (t) => [
+    primaryKey({ columns: [t.namespace, t.externalId] }),
+    index("source_station_idx").on(t.stationId),
+  ],
 );
 
 export const runs = pgTable("import_runs", {
@@ -61,6 +64,9 @@ export const snapshots = pgTable(
       .references(() => stations.id),
     name: text(),
     address: text(),
+    city: text(),
+    state: text(),
+    zip: text(),
     network: text().notNull(),
     ports: integer().notNull(),
     ccs: integer().notNull(),

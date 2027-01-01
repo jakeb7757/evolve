@@ -68,6 +68,10 @@ class RefreshTests(unittest.TestCase):
         report = self.run_import()
         self.csv.assert_called_with(["Electrify America", "IONNA", "Tesla"])
         self.assertEqual(report["source_rows"], 11)
+        self.assertEqual(self.db.execute("""
+            SELECT city, state, zip FROM station_snapshots JOIN source_ids USING (station_id)
+            WHERE namespace='nlr' AND external_id='1002'
+        """).fetchone(), ("Amarillo", "TX", "79101"))
         self.assertEqual(report["excluded_status_rows"], 2)
         self.assertEqual(report["inactive"], ["FCN"])
         self.assertIn("FLO", report["configured_networks_missing_from_catalog"])

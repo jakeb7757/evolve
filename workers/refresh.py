@@ -36,7 +36,7 @@ def refresh(db, client, *, dry_run=False):
     )
     quality.configured_networks_missing_from_catalog = sorted(configured - catalog.keys())
     digest = hashlib.sha256(json.dumps([
-        "nlr", updated.isoformat(), sorted(active), content
+        "nlr-places-v1", updated.isoformat(), sorted(active), content
     ]).encode()).hexdigest()
 
     # Fetch outside the lock. Recheck freshness and coverage against the latest
@@ -81,7 +81,7 @@ def refresh(db, client, *, dry_run=False):
                 new_ids.append((s.station_id, uid))
             networks.add(s.network_key)
             address = ", ".join(filter(None, (s.street_address, s.city, s.state)))
-            rows.append((uid, s.station_name, address, network, s.dc_fast_port_count,
+            rows.append((uid, s.station_name, address, s.city, s.state, s.zip_code, network, s.dc_fast_port_count,
                          s.ccs_connector_count, s.chademo_connector_count,
                          s.j3400_connector_count, s.mcs_connector_count, s.max_power_kw, location))
 
@@ -107,8 +107,8 @@ def refresh(db, client, *, dry_run=False):
             """, new_ids)
             cur.executemany("""
                 INSERT INTO station_snapshots
-                (run_id, station_id, name, address, network, ports, ccs, chademo, j3400, mcs, power, location)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::geometry)
+                (run_id, station_id, name, address, city, state, zip, network, ports, ccs, chademo, j3400, mcs, power, location)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::geometry)
             """, ((run, *row) for row in rows))
             cur.executemany("""
                 INSERT INTO identity_conflicts (run_id, namespace, external_id, reason)

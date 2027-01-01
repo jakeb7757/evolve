@@ -1,0 +1,33 @@
+import { error } from "@sveltejs/kit";
+import type { Filters } from "@evolve/database";
+
+export function parseFilters(params: URLSearchParams): Filters {
+  const get = (key: string) => {
+    const values = params.getAll(key);
+    if (
+      values.length > 1 ||
+      values[0]?.length > 100 ||
+      values[0]?.includes("\0")
+    )
+      error(400, "Invalid search filter");
+    return values[0]?.trim() ?? "";
+  };
+  const connector = get("connector");
+  if (
+    connector !== "" &&
+    connector !== "ccs" &&
+    connector !== "chademo" &&
+    connector !== "j3400" &&
+    connector !== "mcs"
+  )
+    error(400, "Unknown connector");
+  const power = get("minPower");
+  if (power && !/^\d{1,4}$/.test(power))
+    error(400, "Expected whole kW between 0 and 9999");
+  return {
+    q: get("q"),
+    network: get("network"),
+    connector,
+    minPower: power ? Number(power) : null,
+  };
+}

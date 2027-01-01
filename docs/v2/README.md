@@ -81,3 +81,16 @@ The worker requires public access, status E, an ID, positive DC fast port count 
 Each committed NLR run contains the quality report in `import_runs.report` and any quarantines in `identity_conflicts`. The highest committed NLR run ID selects the entire map atomically. Repeat input with the same timestamp and active keys is a no-op. Failed attempts exit nonzero and leave no partial run. Check scheduler output and investigate before retrying. Empty coverage, older timestamps and drops over 25% from the previous mapped NLR count block publication. There is no baseline on the first run, so review the dry run first.
 
 The additive migration labels old runs as fixtures. To roll back the application, stop scheduled imports and point the previous build at a fixture-only database. The previous build assumes the newest run contains demo data. No v1 database changes are required.
+
+## Find and share a stop
+
+Run `npm run migrate` and reload the fixture or refresh NLR once after upgrading. Migration 0002 adds nullable city, state and ZIP columns and an index on source station IDs. The updated import digest creates a new snapshot even when the CSV is unchanged. Old snapshots keep their original addresses and lack the new search fields. To roll back, restore the previous web and worker builds together. The added columns and index can stay in place.
+
+Try [73000 with CCS and at least 150 kW](http://localhost:5173/?q=73000&connector=ccs&minPower=150), **Austin, TX**, or **Garage**. Search applies all fields together and fits the map to matching stations. Pan or zoom to narrow the synchronized list. On a phone tap **List** to switch views. Choose a result and open **Station page** to share its permanent URL. A station missing from the active snapshot shows an unavailable message, even if its old observations remain in the database.
+
+- Share the search page URL for the filters. It excludes map position and device location. **Clear** restores the initial view.
+- The map endpoint accepts the same optional parameters. Use `q` for a five-digit ZIP, exact city with optional comma and two-letter state, or part of a station name. Text matching ignores case. Use the displayed `network` name, `connector` of `ccs`, `chademo`, `j3400` or `mcs`, and whole `minPower` from 0 to 9999 kW. The threshold uses the station maximum across connectors and excludes unknown power. Individual ports may deliver less.
+- Evolve looks up places in the active station dataset. There is no external geocoder, separate geocoding license, API quota or third-party search request. A place without a matching mapped station cannot be located this way. Missing ZIP fields limit ZIP coverage. Search text travels to Evolve in URLs and can appear in browser history, shared links and request logs. Avoid entering private addresses.
+- **Use my location** requests a single browser fix on demand. The browser rounds to two decimal places before centering. The app does not persist the fix. Viewport requests to Evolve and visible OpenStreetMap tiles still reveal the approximate area. Denial leaves search and manual navigation available. Avoid logging query strings at deployment.
+
+[Desktop map and list](search-1366.png) · [Phone search and details](search-390.png)

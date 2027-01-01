@@ -136,3 +136,89 @@ test("NLR label survives empty views and replaces demo details", async (t) => {
   assert.match(await page.locator("section").innerText(), /Dataset 2026-07-27/);
   assert.doesNotMatch(await page.locator("body").innerText(), /Demo/);
 });
+
+test("city, ZIP, station and compatibility filters precede the limit", async () => {
+  const url = endpoint + "?bbox=-180,-90,180,90&limit=1&";
+  for (const [query, id] of [
+    ["q=Tulsa%2C+ok", "1003"],
+    ["q=73301", "1002"],
+    ["q=PlAzA", "1001"],
+    ["network=Tesla+Supercharger&connector=j3400&minPower=250", "1002"],
+    ["network=Electrify+America&connector=ccs&minPower=1", "1003"],
+    ["q=Denver&minPower=0", undefined],
+    ["q=Denver&connector=mcs", undefined],
+    ["q=Alpha&network=Electrify+America", undefined],
+  ]) {
+    const data = await (await fetch(url + query)).json();
+    assert.equal(data.truncated, false, query);
+    assert.equal(data.features[0]?.properties.externalId, id, query);
+  }
+  for (const query of ["connector=no", "minPower=-1", "q=a&q=b", "q=%00"])
+    assert.equal((await fetch(url + query)).status, 400);
+});
+
+test("shared search, keyboard selection and permanent station page", async (t) => {
+  const browser = await chromium.launch({
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  await mockTiles(page);
+  await page.goto(
+    base + "/?q=73000&connector=ccs&minPower=350&network=Tesla+Supercharger",
+  );
+  await page.getByText("1 station in view").waitFor();
+  assert.equal(
+    await page.locator("select[name=connector]").inputValue(),
+    "ccs",
+  );
+  assert.equal(
+    await page.locator("select[name=network]").inputValue(),
+    "Tesla Supercharger",
+  );
+  const row = page.locator("aside button");
+  assert.equal(await row.count(), 1);
+  await row.press("Enter");
+  assert.equal(await page.locator(".pin").getAttribute("aria-pressed"), "true");
+  await page.getByText("Station page").click();
+  await page.waitForURL("**/stations/*");
+  await page.reload();
+  await page.getByRole("heading", { name: "Alpha Plaza" }).waitFor();
+  await page.goto(base + "/stations/00000000-0000-4000-8000-000000000000");
+  await page.getByText("Station unavailable", { exact: true }).waitFor();
+  await page.getByText("Find another charger").waitFor();
+});
+
+test("phone search and list still work after location denial", async (t) => {
+  const browser = await chromium.launch({
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  page.setDefaultTimeout(6000);
+  await mockTiles(page);
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (_, deny) => deny({ code: 1 });
+  });
+  await page.goto(base);
+  await page.getByText("5 stations in view").waitFor();
+  await page.getByText("Use my location").tap();
+  await page.getByText(/Location unavailable/).waitFor();
+  assert.equal(page.url(), base + "/");
+  await page.getByRole("searchbox").fill("Denver");
+  await page.getByRole("button", { name: "Search" }).tap();
+  await page.getByText("1 station in view").waitFor();
+  await page.getByText("List (1)").tap();
+  await page.locator("aside button").tap();
+  await page.getByRole("heading", { name: "Missing Power" }).waitFor();
+  await page.locator("section").getByText("Unknown").waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+});
