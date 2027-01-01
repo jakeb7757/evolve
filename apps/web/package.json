@@ -11,6 +11,7 @@
     "@atproto-labs/fetch-node": "0.7.0",
     "@atproto/oauth-client-node": "0.7.0",
     "@evolve/database": "*",
+    "decimal.js": "10.6.0",
     "maplibre-gl": "6.23.1",
     "supercluster": "9.1.0"
   },

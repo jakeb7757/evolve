@@ -250,3 +250,41 @@ export async function leaderboard(): Promise<Board | null> {
     from ${currentRun} r join import_runs i using(id)`;
   return run ?? null;
 }
+
+export function vehicleCatalog() {
+  return db<
+    {
+      id: number;
+      year: number;
+      make: string;
+      label: string;
+      range: number | null;
+      efficiency: string;
+      demo: boolean;
+    }[]
+  >`
+ SELECT epa_id AS id, model_year AS year, manufacturer AS make,
+ model || CASE WHEN drivetrain='' THEN '' ELSE ' (' || drivetrain || ')' END AS label,
+ epa_range_miles AS range, combined_kwh_per_100_miles::text AS efficiency, demo
+ FROM vehicles WHERE is_active ORDER BY year DESC, manufacturer, model, drivetrain, epa_id`;
+}
+
+export async function chargingCoverage(place: string) {
+  const zip = /^\d{5}(-?\d{4})?$/.test(place);
+  const [result] = await db<
+    { source: string; count: number; networks: string[] }[]
+  >`
+ WITH center AS (
+ SELECT ST_Centroid(ST_Collect(location)) AS point
+ FROM station_snapshots JOIN ${currentRun} r ON run_id=r.id
+ WHERE ${zip ? db`left(zip,5)=${place.slice(0, 5)}` : db`(lower(city)=lower(${place}) OR lower(city || ', ' || state)=lower(${place}))`}
+ HAVING count(distinct state)<=1
+ )
+ SELECT r.source, count(s.station_id)::int AS count,
+ coalesce(array_agg(DISTINCT network ORDER BY network) FILTER (WHERE network<>''),'{}') AS networks
+ FROM ${currentRun} r CROSS JOIN center
+ LEFT JOIN station_snapshots s ON run_id=r.id AND power>=80
+ AND ST_DWithin(location::geography,center.point::geography,40233.6)
+ WHERE center.point IS NOT NULL GROUP BY r.source`;
+  return result ?? null;
+}
