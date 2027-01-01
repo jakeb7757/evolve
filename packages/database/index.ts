@@ -1,3 +1,4 @@
+import { community } from "./community";
 import type { RecordData } from "../lexicons/checkin";
 import postgres from "postgres";
 import { databaseUrl } from "./connection";
@@ -222,4 +223,30 @@ export async function publish(
       await tx`UPDATE checkins SET cid=${cid},pending=NULL,revision=revision+1 WHERE key=${key}`;
     }
   });
+}
+
+export const recentReports = (station: string) => community(db, station);
+
+type NetworkMetric = Record<string, string | number | null> & {
+  network_name: string;
+  site_count: number;
+  dc_fast_port_count: number;
+  infrastructure_score: number | null;
+  infrastructure_grade: string;
+  states_covered: number;
+  power_data_coverage: number;
+  minimum_scored_sites: number;
+};
+type Board = {
+  source: string;
+  snapshot_date: string;
+  source_last_updated_at: string | null;
+  leaderboard: NetworkMetric[] | null;
+};
+export async function leaderboard(): Promise<Board | null> {
+  const [run] = await db<Board[]>`
+    select r.source, r.data_date::text as snapshot_date,
+      i.source_updated_at::text as source_last_updated_at, i.leaderboard
+    from ${currentRun} r join import_runs i using(id)`;
+  return run ?? null;
 }
