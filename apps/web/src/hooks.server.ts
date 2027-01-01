@@ -1,11 +1,7 @@
 import type { HandleServerError } from "@sveltejs/kit/hooks";
 
-// Adapter defaults may print database exceptions with bound values.
-export const handleError: HandleServerError = ({ event, error }) => {
-  if (
-    !event.route.id?.endsWith("/reports") &&
-    !event.route.id?.startsWith("/oauth/")
-  )
-    console.error(error);
+// Log only the route template. Exceptions can contain SQL parameters or provider credentials.
+export const handleError: HandleServerError = ({ event }) => {
+  console.error("Request failed", event.route.id);
   return { message: "Request failed. Please try again." };
 };

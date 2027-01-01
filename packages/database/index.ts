@@ -4,6 +4,7 @@ import postgres from "postgres";
 import { databaseUrl } from "./connection";
 
 const db = postgres(databaseUrl, { max: 4, connect_timeout: 4 });
+process.once("sveltekit:shutdown", () => void db.end({ timeout: 5 }));
 export type Bounds = [number, number, number, number];
 
 export type Station = {
@@ -287,4 +288,11 @@ export async function chargingCoverage(place: string) {
  AND ST_DWithin(location::geography,center.point::geography,40233.6)
  WHERE center.point IS NOT NULL GROUP BY r.source`;
   return result ?? null;
+}
+
+export async function ready() {
+  const [row] = await db`
+    SELECT EXISTS (SELECT FROM station_snapshots JOIN ${currentRun} r ON run_id=r.id WHERE location IS NOT NULL)
+       AND EXISTS (SELECT FROM vehicles WHERE is_active) AS ok`;
+  return row.ok === true;
 }

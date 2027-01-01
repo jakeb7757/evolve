@@ -1,5 +1,7 @@
 # Evolve 2.0 station map
 
+See the [isolated release rehearsal and launch gates](release.md) for CI, restoration and rollback.
+
 Use Node 26 with npm, Python 3.12 and Docker Compose v2. The PostGIS image runs as linux/amd64 and needs emulation on Apple Silicon. Start in the repository root on the PR branch. No API key or Django configuration is needed.
 
 ```bash
@@ -251,4 +253,4 @@ Fit retains the 80 kW and 25 mile thresholds. Counts can change because v2 uses 
 | Station list and status submissions | Map, filters, station pages and reports replace nearest search and signed-in status posts. Old station search links, status write endpoint and historical status records need disposition. |
 | Login, logout, registration and admin | ATProto sessions replace password accounts. No account migration, Django admin equivalent, submission history or staff calculator reports. Moderation uses indexer commands. |
 | Charging networks | Leaderboard, methodology, export and refresh exist. Network detail slugs, embed, legacy status command and historical Django snapshots have no direct equivalent. |
-| Operations | Django Cloud Build, Cloud Run jobs and database remain separate. Scheduling, redirects, migration, backups and rollback rehearsal remain release work. |
+| Operations | Django Cloud Build, Cloud Run jobs and database remain separate. See the release rehearsal for migration policy and remaining launch gates. |
