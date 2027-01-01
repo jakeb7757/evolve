@@ -23,3 +23,11 @@ jobs:
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run check && npm run check:indexer && npm run build
       - run: python -m infrastructure.rehearse
+  staging:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 infrastructure/staging/smoke.py
