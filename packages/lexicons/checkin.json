@@ -1,0 +1,21 @@
+{
+  "lexicon": 1,
+  "id": "test.evolve.checkin",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["version", "source", "externalId", "outcome"],
+        "properties": {
+          "version": { "type": "integer", "const": 1 },
+          "source": { "type": "string", "enum": ["fixture", "nlr"] },
+          "externalId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "outcome": { "type": "string", "enum": ["success", "failed", "busy", "queued", "untried"] },
+          "waitMinutes": { "type": "integer", "minimum": 0, "maximum": 1440 }
+        }
+      }
+    }
+  }
+}

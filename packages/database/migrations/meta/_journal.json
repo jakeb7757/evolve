@@ -29,6 +29,13 @@
       "when": 1798829434023,
       "tag": "0003_familiar_khan",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798837210365,
+      "tag": "0004_wet_giant_man",
+      "breakpoints": true
     }
   ]
 }

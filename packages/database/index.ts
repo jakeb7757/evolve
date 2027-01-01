@@ -1,3 +1,4 @@
+import type { RecordData } from "../lexicons/checkin";
 import postgres from "postgres";
 import { databaseUrl } from "./connection";
 
@@ -167,4 +168,58 @@ export async function deleteReport(owner: string, station: string, id: string) {
   const result =
     await db`DELETE FROM private_reports WHERE id=${id} AND owner=${owner} AND station=${station}`;
   return result.count === 1;
+}
+
+export type Checkin = {
+  key: string;
+  report: string | null;
+  uri: string;
+  cid: string | null;
+  record: RecordData;
+  pending: "put" | "delete" | null;
+  revision: number;
+};
+export function checkins(owner: string, station: string) {
+  return db<
+    Checkin[]
+  >`SELECT key,report,uri,cid,record,pending,revision FROM checkins WHERE owner=${owner} AND station=${station} ORDER BY key`;
+}
+export type Intent = Pick<
+  Checkin,
+  "report" | "record" | "revision" | "key" | "uri"
+> & {
+  owner: string;
+  station: string;
+  action: "put" | "delete";
+};
+
+// Commit the target before contacting the PDS. If the response or the final
+// database commit is lost, a retry still has the same key and exact payload.
+export async function publish(
+  intent: Intent,
+  sync: (item: Checkin) => Promise<string | null>,
+) {
+  const { owner, station, key, report, record, revision, uri, action } = intent;
+  const payload = db.json(record);
+  const changed =
+    revision === -1
+      ? await db`INSERT INTO checkins (key,owner,station,report,uri,record,pending)
+ SELECT ${key},owner,station,id,${uri},${payload},'put' FROM private_reports
+ WHERE id=${report} AND owner=${owner} AND station=${station} ON CONFLICT DO NOTHING`
+      : await db`UPDATE checkins SET pending=${action},record=${payload},revision=revision+1
+ WHERE owner=${owner} AND station=${station} AND key=${key} AND revision=${revision}`;
+  if (!changed.count) throw Error("Stale check-in");
+  await db.begin(async (tx) => {
+    const [item] = await tx<
+      Checkin[]
+    >`SELECT * FROM checkins WHERE key=${key} AND revision=${revision + 1} AND pending IS NOT NULL FOR UPDATE`;
+    if (!item) throw Error("Superseded");
+    const cid = await sync(item);
+    if (item.pending === "delete")
+      await tx`DELETE FROM checkins WHERE key=${key}`;
+    else {
+      if (!cid) throw Error("Missing CID");
+      await tx`UPDATE checkins SET cid=${cid},pending=NULL,revision=revision+1 WHERE key=${key}`;
+    }
+  });
 }

@@ -19,7 +19,13 @@ OAuthResolver.prototype.resolve = async (handle) => ({
 });
 OAuthResolver.prototype.getAuthorizationServerMetadata = async () => metadata;
 const calls = [];
-const alice = "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa";
+const alice =
+  "did:plc:" +
+  crypto
+    .randomUUID()
+    .replaceAll("-", "")
+    .replace(/[0189]/g, "a")
+    .slice(0, 24);
 const bob = "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb";
 OAuthServerAgent.prototype.request = async function (action, params) {
   calls.push(action);
@@ -28,7 +34,10 @@ OAuthServerAgent.prototype.request = async function (action, params) {
   return {
     sub: params.code === "bob" ? bob : alice,
     token_type: "DPoP",
-    scope: "atproto",
+    scope:
+      params.code === "publish"
+        ? "atproto repo:test.evolve.checkin"
+        : "atproto",
     access_token: "synthetic",
   };
 };
@@ -44,7 +53,7 @@ process.env.ORIGIN = process.env.EVOLVE_AUTH_ORIGIN = base;
 const { handler } = await import("../../apps/web/build/handler.js");
 server.on("request", handler);
 const browser = await chromium.launch();
-try {
+async function run() {
   const endpoint = base + "/api/stations?bbox=-98,35,-97,36";
   const before = await (await fetch(endpoint)).text();
   const station = base + "/stations/" + JSON.parse(before).features[0].id;
@@ -89,6 +98,10 @@ try {
   await page.getByText("My private reports").tap();
   await page.getByLabel("Handle").waitFor();
   await login(ctx, "alice");
+  if (process.env.EVOLVE_TEST_CHECKINS === "1") {
+    const { checkSharing } = await import("./sharing.mjs");
+    return checkSharing({ page, ctx, post, db, alice, url, base, issuer });
+  }
   await login(other, "bob");
   const result = await page.goto(url);
   assert.match(result.headers()["cache-control"], /no-store/);
@@ -184,6 +197,9 @@ try {
   }
   assert.equal((await ctx.request.get(station)).status(), 200);
   console.log("Private report checks passed");
+}
+try {
+  await run();
 } finally {
   await browser.close();
   server.close();

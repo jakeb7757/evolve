@@ -131,3 +131,42 @@ The ATProto Node client depends on Zod 3.25.76, covered by [GHSA-mrhx-c7xc-m3w5]
 Run `node --test tests/private/limits.mjs` offline for the transport and rate-limit checks. The private browser suite above also exercises both endpoint limits.
 
 For the weekly dependency review, compare `npm ls zod`, `npm audit --omit=dev` and `npm view @atproto/oauth-client-node version` with the advisory. When a supported release resolves the affected dependency chain, update the pinned packages and lockfile together, check the audit again and rerun the build and both private suites. Avoid overriding the SDK's declared Zod major version.
+
+## Opt-in ATProto check-ins
+
+Publishing is off by default while the namespace is under review. Run the offline account setup above through `npm run build` with migration 0004 applied. Before stopping that disposable database, run the following from the root.
+
+```bash
+node --test tests/checkins.mjs tests/private/limits.mjs
+node tests/private/run.mjs
+EVOLVE_TEST_CHECKINS=1 node tests/private/run.mjs
+```
+
+The last command runs Chromium with synthetic accounts and a mock personal data server (PDS). Add `REPORT_SCREENSHOTS=1` to refresh the [phone preview](checkin-390.png). Only the test harness substitutes the PDS. **Enabling the flag on a normal web server can write public records.** Keep it disabled outside controlled testing.
+
+Under **My private reports**, save a report and open **Preview public check-in**. Choose whether to include wait time. Cancel closes the preview. Confirming starts a separate OAuth flow for the signed-in DID with [repository permission](https://atproto.com/specs/permission) limited to `repo:test.evolve.checkin`. The callback uses the confirmed snapshot once and discards the grant. Private changes never sync automatically. To replace a public copy, edit the original and select **Preview public update**. Removing either copy preserves the other. After private deletion, the public copy remains removable at that station.
+
+### Record format
+
+[Lexicon](../../packages/lexicons/checkin.json) version 1 uses a random UUID key independent of the report ID. Here is a synthetic example.
+
+```json
+{
+  "$type": "test.evolve.checkin",
+  "version": 1,
+  "source": "fixture",
+  "externalId": "1001",
+  "outcome": "success",
+  "waitMinutes": 0
+}
+```
+
+Resolve the station by the pair of source (`fixture` for local examples or `nlr` for the NLR dataset) and external ID string. Outcomes are `success`, `failed`, `busy`, `queued` and `untried`. Only the first two describe attempts. Optional wait is whole minutes from 0 to 1440. Omission means undisclosed. Readers should skip unsupported versions. Breaking changes require a new version. Confirm a controlled namespace before live use.
+
+The repository identifies the author and may expose publication time. A station reference reveals a location. Third parties can retain copies indefinitely. The payload excludes observation time, GPS, notes, VIN, price, peak power and internal IDs.
+
+### Recovery and rollback
+
+Migration 0004 adds `checkins`. Treat its link to a private report and pending changes as private. Each confirmed operation stores its target before PDS access. After an interruption, the displayed unconfirmed payload is the intended version. Review and retry to compare it with the remote record. Matching content or a missing record on removal finishes locally. Changes use the previous CID as a write condition. A conflicting third-party edit blocks the write and requires review at the provider. There is no background retry or continuous synchronization.
+
+Turning off the flag or reverting the web build hides management controls. Preserve the table for recovery. Rollback cannot retract records already published. No live provider or namespace ownership check is included.

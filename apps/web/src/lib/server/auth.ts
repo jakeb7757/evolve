@@ -1,3 +1,4 @@
+import { enabled, scope, sync } from "./checkins";
 import { createHash, randomBytes } from "node:crypto";
 import {
   NodeOAuthClient,
@@ -6,6 +7,8 @@ import {
   type OAuthClientMetadataInput,
 } from "@atproto/oauth-client-node";
 import {
+  publish,
+  type Intent,
   consumeLogin,
   storeLogin,
   owner,
@@ -30,14 +33,14 @@ export const metadata: OAuthClientMetadataInput = {
   client_id: secure
     ? origin + "/client-metadata.json"
     : "http://localhost?" +
-      new URLSearchParams({ redirect_uri: callback, scope: "atproto" }),
+      new URLSearchParams({ redirect_uri: callback, scope }),
   client_name: "Evolve",
   redirect_uris: [callback],
   application_type: secure ? "web" : "native",
   grant_types: ["authorization_code", "refresh_token"],
   response_types: ["code"],
   token_endpoint_auth_method: "none",
-  scope: "atproto",
+  scope,
   dpop_bound_access_tokens: true,
 };
 
@@ -67,12 +70,18 @@ function client(browser: string) {
     },
   });
 }
-export async function login(cookies: Cookies, handle: string, station: string) {
+export async function login(
+  cookies: Cookies,
+  handle: string,
+  station: string,
+  intent?: Intent,
+) {
   const browser = nonce();
   const oauth = client(browser);
   try {
     const url = await oauth.authorize(handle, {
-      state: station,
+      state: JSON.stringify({ station, intent }),
+      scope: intent ? scope : "atproto",
       signal: AbortSignal.timeout(12000),
     });
     cookies.set(cookie + "-login", browser, { ...options, maxAge: 600 });
@@ -88,12 +97,33 @@ export async function complete(cookies: Cookies, params: URLSearchParams) {
   try {
     const { session, state } = await oauth.callback(params);
     if (!state) throw Error();
-    await session.signOut().catch(() => {});
+    const { station, intent }: { station: string; intent?: Intent } =
+      JSON.parse(state);
+    try {
+      if (intent) {
+        if (
+          !enabled ||
+          session.did !== intent.owner ||
+          (await current(cookies)) !== intent.owner
+        )
+          throw Error();
+        try {
+          await publish(intent, (item) =>
+            sync(session.fetchHandler.bind(session), session.did, item),
+          );
+          return { station, status: "saved" };
+        } catch {
+          return { station, status: "uncertain" };
+        }
+      }
+    } finally {
+      await session.signOut().catch(() => {});
+    }
     await signOut(cookies);
     const token = nonce();
     await startSession(session.did, hash(token));
     cookies.set(cookie, token, { ...options, maxAge: 604800 });
-    return state;
+    return { station, status: null };
   } finally {
     await oauth[Symbol.asyncDispose]();
   }
