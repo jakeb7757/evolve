@@ -13,5 +13,6 @@ Follow the [station map quickstart](docs/v2/README.md) with Node 26, Python 3.12
 - [Workers](workers) — Python station imports, infrastructure scores and EPA vehicle data
 - [Indexer](apps/indexer) — public ATProto records and moderation
 - [Release rehearsal](docs/v2/release.md) — isolated tests, backup restoration and launch checklist
+- [Docker staging](docs/v2/staging.md) — portable deployment, monitoring and rollback
 
 Development happens on `v2`. The original Django app remains in the history of `master`. Its deployment is maintained separately.

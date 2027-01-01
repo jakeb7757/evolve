@@ -1,0 +1,8 @@
+# Install only for an authorized live staging project. Host clock in UTC.
+PATH=/usr/local/bin:/usr/bin:/bin
+STAGE_KEYS=/home/evolve/.config/evolve-stage-live
+COMPOSE_PROJECT_NAME=evolve-stage-live
+STAGE_TAG=replace-with-built-tag
+15 6 * * * /opt/evolve/infrastructure/staging/stage.sh refresh
+45 7 * * 0 /opt/evolve/infrastructure/staging/stage.sh vehicles
+* * * * * /opt/evolve/infrastructure/staging/stage.sh monitor

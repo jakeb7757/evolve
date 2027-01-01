@@ -1,6 +1,6 @@
 # Release rehearsal
 
-**Hold production.** This drill exercises a built Node server on loopback and a disposable PostGIS database in Docker. The previous deployment is managed separately. It creates no cloud resources. CI runs only for pull requests targeting v2.
+**Hold production.** This drill exercises a built Node server on loopback and a disposable PostGIS database in Docker. The previous deployment is managed separately. It creates no cloud resources. CI runs only for pull requests targeting v2. A separate [Docker staging test](staging.md) checks the packaged services on a disposable network.
 
 ## Repeat from a clean checkout
 
