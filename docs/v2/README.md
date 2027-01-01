@@ -119,3 +119,15 @@ docker compose -p evolve04 down
 ```
 
 The script starts a loopback server on an ephemeral port. It substitutes provider discovery, token requests and issuer verification inside the test process only. It uses two synthetic DIDs and expires the second account's sessions. Set `REPORT_SCREENSHOTS=1` to refresh the [phone editor](report-390.png) and [desktop history](report-1366.png). Migration 0003 adds four tables. The previous build can run with these tables left in place. Protect their contents as private data.
+
+### OAuth resource limits and dependency review
+
+The ATProto Node client depends on Zod 3.25.76, covered by [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). Large validation workloads can exhaust memory. These controls reduce exposure while the dependency remains affected.
+
+- Discovery, identity and OAuth HTTP calls share the ATProto guarded transport. Each request has an eight-second deadline and a 64 KiB decoded response cap, including streamed error responses. A slow provider or a large identity document can cause sign-in to fail.
+- Each Node process allows six sign-in starts and twenty callbacks per client address per fixed minute, with separate process totals of 120 and 240. The adapter supplies client addresses. The limiter stores only keyed digests in memory. A 429 response includes the retry delay in seconds. Clients sharing an address share an allowance.
+- Process restarts reset counters and replicas have independent budgets. Before public deployment, verify trusted proxy address handling, set shared ingress limits, test provider compatibility and review residual risk. Small responses can still carry expensive inputs.
+
+Run `node --test tests/private/limits.mjs` offline for the transport and rate-limit checks. The private browser suite above also exercises both endpoint limits.
+
+For the weekly dependency review, compare `npm ls zod`, `npm audit --omit=dev` and `npm view @atproto/oauth-client-node version` with the advisory. When a supported release resolves the affected dependency chain, update the pinned packages and lockfile together, check the audit again and rerun the build and both private suites. Avoid overriding the SDK's declared Zod major version.

@@ -165,6 +165,24 @@ try {
   await page.getByText("History at this station (0)").waitFor();
   await db`UPDATE sessions SET expires=now() WHERE did=${bob}`;
   assert.equal((await post(other, "save", data)).status(), 401);
+  // Three sign-ins above consumed half the per-address allowance.
+  for (let i = 0; i < 3; i++) {
+    assert.equal(
+      (await post(ctx, "login", { handle: "invalid" })).status(),
+      400,
+    );
+  }
+  const blocked = await post(other, "login", { handle: "bob.test" });
+  assert.equal(blocked.status(), 429);
+  assert.ok(Number(blocked.headers()["retry-after"]) > 0);
+  // Ten callback requests above, including invalid states and replays.
+  for (let i = 0; i < 11; i++) {
+    const response = await ctx.request.get(base + "/oauth/callback", {
+      headers: { "x-forwarded-for": "192.0.2." + i },
+    });
+    assert.equal(response.status(), i === 10 ? 429 : 400);
+  }
+  assert.equal((await ctx.request.get(station)).status(), 200);
   console.log("Private report checks passed");
 } finally {
   await browser.close();

@@ -1,3 +1,4 @@
+import { loginDelay } from "../../../../lib/server/oauth-limits";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { deleteReport, privateReports, saveReport } from "@evolve/database";
 import { current, login, origin, signOut } from "../../../../lib/server/auth";
@@ -54,8 +55,15 @@ async function mutate(
 }
 
 export const actions: Actions = {
-  async login({ request, cookies, params, url }) {
+  async login({ request, cookies, params, url, getClientAddress, setHeaders }) {
     if (url.origin !== origin) error(400);
+    const delay = loginDelay(getClientAddress());
+    if (delay) {
+      setHeaders({ "retry-after": String(delay) });
+      return fail(429, {
+        message: "Too many sign-in attempts. Try again in a minute.",
+      });
+    }
     await stationById(params.id);
     const handle = String((await request.formData()).get("handle"))
       .trim()

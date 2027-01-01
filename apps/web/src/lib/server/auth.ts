@@ -14,6 +14,9 @@ import {
 } from "@evolve/database";
 import type { Cookies } from "@sveltejs/kit";
 
+import { providerTransport } from "./oauth-limits";
+
+const transport = providerTransport();
 export const origin = process.env.EVOLVE_AUTH_ORIGIN ?? "http://127.0.0.1:5173";
 const callback = origin + "/oauth/callback";
 const secure = origin.startsWith("https://");
@@ -43,6 +46,8 @@ function client(browser: string) {
   const grants = new Map<string, NodeSavedSession>();
   return new NodeOAuthClient({
     clientMetadata: metadata,
+    fetch: transport,
+    safeFetch: transport,
     requestLock: requestLocalLock,
     stateStore: {
       set: (state, data) => storeLogin(state, hash(browser), data),

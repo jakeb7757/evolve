@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@atproto-labs/fetch-node": "0.7.0",
     "@atproto/oauth-client-node": "0.7.0",
     "@evolve/database": "*",
     "maplibre-gl": "6.23.1",
