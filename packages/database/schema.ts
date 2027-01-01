@@ -1,4 +1,6 @@
 import {
+  bigint,
+  boolean,
   pgTable,
   jsonb,
   uuid,
@@ -148,3 +150,43 @@ export const checkins = pgTable("checkins", {
   pending: text(),
   revision: integer().default(0).notNull(),
 });
+
+export const streamProgress = pgTable("stream_progress", {
+  collection: text().primaryKey(),
+  cursor: bigint("cursor", { mode: "number" }).notNull(),
+});
+
+export const publicRepos = pgTable("public_repos", {
+  did: text().primaryKey(),
+  active: boolean().notNull(),
+  statusTime: bigint("status_time", { mode: "number" }).notNull(),
+  snapshotRev: text("snapshot_rev"),
+});
+
+export const publicRecords = pgTable(
+  "public_records",
+  {
+    uri: text().primaryKey(),
+    did: text().notNull(),
+    rev: text().notNull(),
+    record: jsonb(),
+  },
+  (t) => [index("public_records_did").on(t.did)],
+);
+
+export const hiddenRecords = pgTable("hidden_records", {
+  uri: text().primaryKey(),
+});
+
+export const recordFlags = pgTable(
+  "record_flags",
+  {
+    uri: text().notNull(),
+    reporter: text().notNull(),
+    created: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.uri, t.reporter] }),
+    index("flag_rate").on(t.reporter, t.created),
+  ],
+);
