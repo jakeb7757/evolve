@@ -69,7 +69,7 @@ The drill compares synthetic source IDs directly against v2. It reconciles four 
 
 ## Launch gates for Jake
 
-- [ ] Review the [Zod advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). Production npm audit flagged 16 high-severity entries through the ATProto dependency chain with no automatic fix. Resolve or assess exposure before launch.
+- [ ] Review the [Zod advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). Production npm audit flagged 16 high-severity entries through the ATProto dependency chain with no automatic fix. The [provider limits](README.md#oauth-resource-limits-and-dependency-review) bound HTTP response complexity and concurrency. They cannot fix the validator or cover inputs outside that transport. Verify provider compatibility and peak memory under staging load. Require a supported patch or explicit acceptance of residual risk before launch.
 - [ ] Approve budget, retention, identity and redirect policies. Verify Cloud Build trigger filters and separate deployment credentials.
 - [ ] Test live OAuth, namespace ownership, production-sized imports, tile usage, sustained stream availability, restart supervision and alert delivery in authorized staging.
 - [ ] Verify sanitized reconciliation, off-site point-in-time recovery, full traffic rollback and post-cutover write handling. Confirm measured recovery targets.
