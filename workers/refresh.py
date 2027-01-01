@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 from .config import NETWORK_CONFIG_BY_KEY
 from .load import DATABASE, point
 from .nlr import NLRChargingClient
+from .leaderboard import publish_scores
 from .parser import parse_station_csv
 
 
@@ -114,6 +115,7 @@ def refresh(db, client, *, dry_run=False):
                 INSERT INTO identity_conflicts (run_id, namespace, external_id, reason)
                 VALUES (%s, 'nlr', %s, %s)
             """, ((run, key, reason) for key, reason in conflicts.items()))
+        publish_scores(db, run, catalog)
     return dict(report, status="published", run=run)
 
 

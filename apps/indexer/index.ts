@@ -34,11 +34,13 @@ async function write(
   uri: string,
   rev: string,
   value: unknown,
+  createdUs: number | null | undefined,
 ) {
   const record = clean(value);
-  await tx`insert into public_records(uri,did,rev,record)
- values(${uri},${did},${rev},${record ? tx.json(record) : null})
- on conflict(uri) do update set rev=excluded.rev,record=excluded.record
+  await tx`insert into public_records(uri,did,rev,record,created_us)
+ values(${uri},${did},${rev},${record ? tx.json(record) : null},${createdUs ?? null})
+ on conflict(uri) do update set rev=excluded.rev,record=excluded.record,
+ created_us=case when ${createdUs === undefined} then public_records.created_us else excluded.created_us end
  where public_records.rev collate "C" < excluded.rev`;
 }
 async function status(tx: Tx, did: string, active: boolean, time: number) {
@@ -91,6 +93,11 @@ export async function ingest(db: Sql, event: unknown) {
             `at://${did}/${collection}/${rkey}`,
             rev,
             operation === "delete" ? null : record,
+            operation === "create"
+              ? time
+              : operation === "delete"
+                ? null
+                : undefined,
           );
       }
     }
@@ -128,20 +135,16 @@ export async function applySnapshot(db: Sql, snapshot: Snapshot) {
  and (snapshot_rev is null or snapshot_rev collate "C" <= ${rev}) returning did`;
     if (!changed.length) return;
     // The snapshot supersedes older tombstones, including keys absent from the PDS.
-    await tx`delete from public_records where did=${did} and rev collate "C" <= ${rev}`;
-    for (const [uri, value] of records) await write(tx, did, uri, rev, value);
+    const previous =
+      await tx`delete from public_records where did=${did} and rev collate "C" <= ${rev} returning uri, created_us`;
+    // Snapshot time tells us nothing about when an unseen check-in was posted.
+    const created = new Map(previous.map((row) => [row.uri, row.created_us]));
+    for (const [uri, value] of records)
+      await write(tx, did, uri, rev, value, created.get(uri) ?? null);
   });
 }
 
-// Resolve on read so an import can make a previously unknown station visible.
-export function visible(db: Sql, station: string) {
-  return db`select r.uri,r.record from public_records r
- join source_ids s on s.namespace=r.record->>'source' and s.external_id=r.record->>'externalId'
- left join public_repos p using(did)
- left join hidden_records h using(uri)
- where s.station_id=${station} and p.active is not false and h.uri is null
- order by r.uri`;
-}
+export { visible } from "../../packages/database/community.ts";
 
 export async function moderate(
   db: Sql,

@@ -222,3 +222,27 @@ test("phone search and list still work after location denial", async (t) => {
     390,
   );
 });
+
+test("network scores, methodology and CSV use the same demo snapshot", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+  });
+  await page.goto(base + "/charging-networks");
+  await page.getByText("Tesla Supercharger").waitFor({ timeout: 5000 });
+  assert.equal(await page.getByText("Unranked").count(), 2);
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  const csv = await fetch(base + "/charging-networks/export.csv");
+  assert.match(csv.headers.get("content-disposition"), /attachment/);
+  assert.match(await csv.text(), /2026-07-27,Tesla,Tesla Supercharger,3,12,/);
+  await page.getByRole("link", { name: "Methodology" }).tap();
+  await page
+    .getByText("Community reports", { exact: true })
+    .waitFor({ timeout: 5000 });
+});

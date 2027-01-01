@@ -270,11 +270,19 @@
         <path d="M8 2h18l-4 6H4zm-5 9h18l-4 6H0zm1 9h12l-4 6H0z" />
       </svg>Evolve
     </div>
-    <h1 class="border-l border-white/30 pl-3 text-sm font-medium sm:text-base">
+    <h1
+      class="hidden sm:block border-l border-white/30 pl-3 text-sm font-medium sm:text-base"
+    >
       Fast chargers
     </h1>
+    <a
+      href="/charging-networks"
+      class="ml-auto py-2 text-sm font-bold underline"
+    >
+      Networks
+    </a>
     <span
-      class="ml-auto rounded-full bg-[#cefa65] px-3 py-1 text-xs font-bold text-[#103836]"
+      class="rounded-full bg-[#cefa65] px-3 py-1 text-xs font-bold text-[#103836]"
     >
       {source === "nlr" ? "NLR" : source === "fixture" ? "Demo data" : "—"}
     </span>

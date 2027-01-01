@@ -165,3 +165,77 @@ test("replay, interruption, moderation and authoritative repair", async (t) => {
   });
   assert.deepEqual(await read(), clean.slice(1));
 });
+
+test("station evidence counts visible, dated public posts once and ages from creation", async (t) => {
+  const { community } = await import("../packages/database/community.ts");
+  assert.equal(new URL(databaseUrl).hostname, "127.0.0.1");
+  const db = postgres(databaseUrl, { max: 1, max_lifetime: null });
+  t.after(() => db.end());
+  for (const table of [
+    "public_records",
+    "public_repos",
+    "stream_progress",
+    "hidden_records",
+    "checkins",
+  ])
+    await db`create temporary table ${db(table)} (like public.${db(table)} including all)`;
+  const [{ station_id: id }] =
+    await db`select station_id from source_ids where namespace='fixture' and external_id='1001'`;
+  const now = Date.UTC(2027, 0, 1);
+  const day = 86400000;
+  const summary = () => community(db, id, now);
+  await db`insert into checkins(owner,station,uri,record) values(${did},${id},${uri("receipt")},${db.json(record)})`;
+  assert.deepEqual(await summary(), {
+    reports: 0,
+    successes: 0,
+    attempts: 0,
+    rate: null,
+    recent: [],
+  });
+  const post = async (n, key, outcome, days, op = "create") => {
+    const frame = event(n, key, { ...record, outcome }, did, op);
+    frame.time_us = (now - days * day) * 1000;
+    await ingest(db, frame);
+  };
+  await post(2, "a", "busy", 1);
+  await post(3, "b", "busy", 2);
+  await post(4, "old", "success", 30 + 1 / day);
+  await post(5, "future", "success", -1 / day);
+  await post(6, "unknown", "success", 1, "update");
+  assert.equal((await summary()).rate, null);
+  await post(7, "c", "success", 30);
+  await post(8, "d", "success", 0);
+  await post(9, "e", "success", 3);
+  await post(10, "f", "failed", 4);
+  await post(10, "f", "failed", 4);
+  await post(11, "old", "success", 0, "update");
+  const result = await summary();
+  assert.deepEqual([result.reports, result.attempts, result.rate], [6, 4, 75]);
+  assert.equal(result.recent.length, 5);
+  assert.deepEqual(result.recent[0], {
+    outcome: "success",
+    days: 0,
+    wait: null,
+  });
+  await moderate(db, "hide", uri("f"));
+  assert.equal((await summary()).rate, 100);
+  await post(12, "d", "success", 0, "delete");
+  assert.equal((await summary()).attempts, 2);
+  await post(13, "e", "queued", 0, "update");
+  await post(14, "g", "untried", 0);
+  assert.equal((await summary()).attempts, 1);
+  await applySnapshot(db, {
+    did,
+    active: true,
+    time: now * 1000,
+    rev: rev(15),
+    records: new Map([
+      [uri("c"), record],
+      [uri("new"), record],
+    ]),
+  });
+  assert.equal((await summary()).reports, 1);
+  assert.equal((await summary()).recent[0].days, 30);
+  await ingest(db, { ...account(16, false), time_us: now * 1000 + 1 });
+  assert.equal((await summary()).reports, 0);
+});

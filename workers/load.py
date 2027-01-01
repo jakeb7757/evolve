@@ -6,6 +6,7 @@ from pathlib import Path
 import psycopg
 
 from .config import NETWORK_CONFIG_BY_KEY
+from .leaderboard import publish_scores
 from .parser import parse_station_csv
 
 DATABASE = os.getenv("EVOLVE_V2_DATABASE_URL", "postgresql://evolve_demo:evolve_demo@127.0.0.1:55432/evolve_v2")
@@ -65,6 +66,7 @@ def load(db, content):
     for external_id, reason in conflicts.items():
         db.execute("""INSERT INTO identity_conflicts (run_id,namespace,external_id,reason)
                       VALUES (%s,%s,%s,%s)""", (run[0], SOURCE, external_id, reason))
+    publish_scores(db, run[0])
     return f"Run {run[0]} complete, {len(conflicts)} quarantined"
 
 

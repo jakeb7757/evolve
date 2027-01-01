@@ -204,3 +204,13 @@ npm run indexer -- unhide "$RECORD_URI"
 ```
 
 Migration 0005 is additive. Stop the consumer to roll back and retain the tables. Keep `hidden_records` and `record_flags` independent of any index rebuild. Hiding affects only Evolve's view and leaves the author's repository unchanged.
+
+## Station reports and network comparisons
+
+Run `npm run migrate` before restarting the indexer, web app or import workers. New imports store network metrics in the same transaction as station snapshots. On a database populated before migration 0006, run `.venv/bin/python -m workers.leaderboard` once to fill the active snapshot without fetching new data. Previous imports lack per-network catalog dates, so that CSV field remains empty when unavailable. Roll back all three processes together and leave the nullable columns in place.
+
+Choose **Station page** from a marker. The latest five public reports show post age and optional wait. Counts cover the full rolling 30 days, including both endpoints. We use the Jetstream create event time because the record omits visit time. Updates and reconciliation retain a known creation time. Records first seen in snapshots, updates or before migration have unknown age and stay out of the window. Duplicate events for one URI count once. Distinct URIs can represent the same visit. This is a self-selected sample. We do not rank stations. The proposed minimum for any future ranking is 20 attempts from five accounts in that window.
+
+Choose **Networks** to open [the leaderboard](http://localhost:5173/charging-networks), [methodology](http://localhost:5173/charging-networks/methodology) or [CSV](http://localhost:5173/charging-networks/export.csv). Scoring uses the accepted station rows from the active dataset. Quarantined rows and sites excluded during live import cannot contribute. Network flags affect only eligibility. The public record has no observed speed or price. Keep those fields private and compare prices only within the same currency and billing unit if introduced later.
+
+The standard demo has no public attempts and neither network reaches ten sites. The [phone example](reports.png) uses six synthetic posts. The [desktop example](networks.png) adds seven synthetic sites to illustrate a grade. Run `node --test tests/indexer.mjs` for the 75% example and `.venv/bin/python -m unittest workers.integration workers.test_scoring` for scoring and import checks against the standard fixture.
