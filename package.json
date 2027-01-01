@@ -1,0 +1,31 @@
+{
+  "name": "evolve",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/web",
+    "packages/database"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "check": "npm run check -w apps/web",
+    "build": "npm run build -w apps/web",
+    "generate": "npm run generate -w packages/database",
+    "migrate": "npm run migrate -w packages/database",
+    "test": "node --test tests/*.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "prettier-plugin-svelte": "4.2.0",
+    "typescript": "6.0.3"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    }
+  }
+}

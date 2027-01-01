@@ -1,0 +1,39 @@
+@import "tailwindcss";
+body {
+  font-family: system-ui, sans-serif;
+  color: #103836;
+}
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pin {
+  display: grid;
+  place-items: center;
+  background: #00594f;
+  color: #d9ff78;
+  border: 3px solid white;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  box-shadow: 0 3px 10px #002c323d;
+  font: bold 18px system-ui;
+}
+.pin.cluster {
+  background: #103836;
+  color: white;
+  outline: 6px solid #00766340;
+}
+.pin:hover,
+.pin[aria-pressed="true"] {
+  background: #cefa65;
+  color: #103836;
+  border-color: #103836;
+}
+.pin:focus-visible {
+  outline: 4px solid #287ad4;
+}
+.maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}

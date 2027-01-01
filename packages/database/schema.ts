@@ -1,0 +1,73 @@
+import {
+  pgTable,
+  uuid,
+  text,
+  integer,
+  timestamp,
+  geometry,
+  index,
+  primaryKey,
+  real,
+  date,
+} from "drizzle-orm/pg-core";
+
+export const stations = pgTable("stations", {
+  id: uuid().defaultRandom().primaryKey(),
+});
+export const sources = pgTable(
+  "source_ids",
+  {
+    namespace: text().notNull(),
+    externalId: text("external_id").notNull(),
+    stationId: uuid("station_id")
+      .notNull()
+      .references(() => stations.id),
+  },
+  (t) => [primaryKey({ columns: [t.namespace, t.externalId] })],
+);
+
+export const runs = pgTable("import_runs", {
+  id: integer().generatedAlwaysAsIdentity().primaryKey(),
+  digest: text().notNull().unique(),
+  dataDate: date("data_date").notNull(),
+  importedAt: timestamp("imported_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+const runId = () =>
+  integer("run_id")
+    .notNull()
+    .references(() => runs.id);
+export const conflicts = pgTable(
+  "identity_conflicts",
+  {
+    runId: runId(),
+    namespace: text().notNull(),
+    externalId: text("external_id").notNull(),
+    reason: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.runId, t.namespace, t.externalId] })],
+);
+export const snapshots = pgTable(
+  "station_snapshots",
+  {
+    runId: runId(),
+    stationId: uuid("station_id")
+      .notNull()
+      .references(() => stations.id),
+    name: text(),
+    address: text(),
+    network: text().notNull(),
+    ports: integer().notNull(),
+    ccs: integer().notNull(),
+    chademo: integer().notNull(),
+    j3400: integer().notNull(),
+    mcs: integer().notNull(),
+    power: real(),
+    location: geometry({ type: "point", srid: 4326 }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.runId, t.stationId] }),
+    index("location_idx").using("gist", t.location),
+  ],
+);

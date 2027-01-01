@@ -8,3 +8,7 @@ db.sqlite3
 *.egg-info/
 staticfiles/
 /.venv/
+
+node_modules/
+.svelte-kit/
+apps/web/build/
