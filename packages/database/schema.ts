@@ -81,3 +81,52 @@ export const snapshots = pgTable(
     index("location_idx").using("gist", t.location),
   ],
 );
+
+export const accounts = pgTable("accounts", {
+  did: text().primaryKey(),
+});
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    digest: text().primaryKey(),
+    did: text()
+      .notNull()
+      .references(() => accounts.did),
+    expires: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index("session_expiry").on(t.expires)],
+);
+
+export const loginStates = pgTable(
+  "login_states",
+  {
+    state: text().primaryKey(),
+    browser: text().notNull(),
+    payload: jsonb().notNull(),
+    expires: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index("login_expiry").on(t.expires)],
+);
+
+export const reports = pgTable(
+  "private_reports",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    owner: text()
+      .notNull()
+      .references(() => accounts.did),
+    station: uuid()
+      .notNull()
+      .references(() => stations.id),
+    observed: timestamp({ withTimezone: true }).notNull(),
+    outcome: text().notNull(),
+    wait: integer(),
+    peak: real(),
+    price: text(),
+    currency: text(),
+    unit: text(),
+    notes: text(),
+  },
+  (t) => [index("owner_station_time").on(t.owner, t.station, t.observed)],
+);

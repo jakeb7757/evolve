@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@atproto/oauth-client-node": "0.7.0",
     "@evolve/database": "*",
     "maplibre-gl": "6.23.1",
     "supercluster": "9.1.0"
