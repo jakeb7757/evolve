@@ -108,3 +108,31 @@ async function mockTiles(page) {
     }),
   );
 }
+
+test("NLR label survives empty views and replaces demo details", async (t) => {
+  const browser = await chromium.launch({
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  await mockTiles(page);
+  page.setDefaultTimeout(9000);
+  const data = await (await fetch(endpoint + "?bbox=-98,35,-97,36")).json();
+  data.source = data.features[0].properties.source = "nlr";
+  let empty = true;
+  await page.route("**/api/stations?*", (route) =>
+    route.fulfill({ json: empty ? { ...data, features: [] } : data }),
+  );
+  await page.goto(base);
+  await page.getByText("No stations in view").waitFor();
+  await page.getByText("NLR", { exact: true }).waitFor();
+  empty = false;
+  await page.getByRole("button", { name: "Zoom in", exact: true }).tap();
+  await page.getByRole("button", { name: "Alpha Plaza" }).tap();
+  await page.locator("section").waitFor();
+  assert.match(await page.locator("section").innerText(), /Dataset 2026-07-27/);
+  assert.doesNotMatch(await page.locator("body").innerText(), /Demo/);
+});

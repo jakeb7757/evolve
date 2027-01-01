@@ -18,6 +18,7 @@ class DataQualityReport:
     excluded_network_rows: int = 0
     conflicting_network_stations: int = 0
     excluded_status_rows: int = 0
+    excluded_country_rows: int = 0
     non_public_access_rows: int = 0
     zero_or_missing_port_stations: int = 0
     missing_state_stations: int = 0
@@ -32,6 +33,7 @@ class DataQualityReport:
             "unknown_network_key_rows": self.unknown_network_key_rows,
             "excluded_network_rows": self.excluded_network_rows,
             "conflicting_network_stations": self.conflicting_network_stations,
+            "excluded_country_rows": self.excluded_country_rows,
             "excluded_status_rows": self.excluded_status_rows,
             "non_public_access_rows": self.non_public_access_rows,
             "zero_or_missing_port_stations": self.zero_or_missing_port_stations,
@@ -174,6 +176,7 @@ def _power_values(rows: list[dict], field_name: str) -> list[float]:
 def parse_station_csv(
     csv_content: str | bytes | io.TextIOBase,
     *,
+    live: bool = False,
     allowed_network_keys: set[str] | None = None,
     conflicts: dict[str, str] | None = None,
     known_network_keys: set[str] | None = None,
@@ -190,8 +193,21 @@ def parse_station_csv(
     report = DataQualityReport()
     grouped: dict[str, list[dict]] = {}
 
-    for row in csv.DictReader(stream):
+    reader = csv.DictReader(stream, strict=live)
+    if live:
+        headers = reader.fieldnames or []
+        required = set(ALIASES) - {"facility_type", "zip_code"}
+        missing = sorted(k for k in required if not set(ALIASES[k]).intersection(headers))
+        if missing or len(set(headers)) != len(headers):
+            raise ValueError(f"Duplicate or missing NLR columns: {missing}")
+
+    for row in reader:
+        if live and (None in row or None in row.values()):
+            raise ValueError("Incomplete or misaligned NLR row")
         report.source_rows += 1
+        if live and row.get("Country", row.get("country", "US")).strip().upper() != "US":
+            report.excluded_country_rows += 1
+            continue
         station_id = row_value(row, "station_id")
         network_key = row_value(row, "network_key")
         if station_id is None:
@@ -206,11 +222,11 @@ def parse_station_csv(
             report.excluded_network_rows += 1
             continue
         status_code = (row_value(row, "status_code") or "").upper()
-        if status_code in {"P", "T"}:
+        if status_code in {"P", "T"} or (live and status_code != "E"):
             report.excluded_status_rows += 1
             continue
         access_code = (row_value(row, "access_code") or "").lower()
-        if access_code and access_code != "public":
+        if (live or access_code) and access_code != "public":
             report.non_public_access_rows += 1
             continue
         grouped.setdefault(station_id, []).append(row)
