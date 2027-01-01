@@ -10,6 +10,7 @@ docker compose up -d --wait
 npm run migrate
 .venv/bin/python -m workers.load
 .venv/bin/python -m workers.load
+.venv/bin/python -m workers.vehicles --fixture
 npm run dev
 ```
 
@@ -214,3 +215,40 @@ Choose **Station page** from a marker. The latest five public reports show post 
 Choose **Networks** to open [the leaderboard](http://localhost:5173/charging-networks), [methodology](http://localhost:5173/charging-networks/methodology) or [CSV](http://localhost:5173/charging-networks/export.csv). Scoring uses the accepted station rows from the active dataset. Quarantined rows and sites excluded during live import cannot contribute. Network flags affect only eligibility. The public record has no observed speed or price. Keep those fields private and compare prices only within the same currency and billing unit if introduced later.
 
 The standard demo has no public attempts and neither network reaches ten sites. The [phone example](reports.png) uses six synthetic posts. The [desktop example](networks.png) adds seven synthetic sites to illustrate a grade. Run `node --test tests/indexer.mjs` for the 75% example and `.venv/bin/python -m unittest workers.integration workers.test_scoring` for scoring and import checks against the standard fixture.
+
+## Vehicle tools
+
+Choose **EV tools** on the map or open the [sample Fit Report](http://localhost:5173/fit-report/?location=73000&mpg=30.0&annual_miles=12000&gas_price=3.30&electricity_cost=0.15&daily_miles=40&charging_hours=10&reserve_percent=20&model_year=2026&manufacturer=Example+Motors&vehicle_id=50001). The report includes the place and inputs in its URL. Share only what you are comfortable disclosing. The other calculators use POST. No calculator submissions are stored.
+
+The startup fixture uses synthetic EPA IDs from Django tests. Run these checks against that catalog before switching to real EPA data.
+
+```bash
+.venv/bin/python -m unittest workers.test_vehicles
+VEHICLE_SCREENSHOTS=1 node --test tests/vehicles.mjs
+.venv/bin/python -m workers.vehicles --dry-run
+```
+
+Run `.venv/bin/python -m workers.vehicles` to replace the active catalog with FuelEconomy.gov data in an isolated v2 database. Use `--file vehicles.csv` for an official CSV saved locally or `--source-url` for another trusted source. Each run expects a complete snapshot. Missing columns, download errors and fewer than 100 valid distinct EVs stop the import. Use `--minimum-records` to adjust that floor. Rows with invalid IDs, years, names or consumption are rejected. The last valid row per ID wins. Absent IDs become inactive, including rejected records with no valid replacement. Returning IDs reactivate. Demo mode refuses to overwrite live rows. Migration 0007 only adds vehicles. A code rollback can leave it unused.
+
+### Comparison against Django
+
+| Tool and fixture inputs | Django v1 | SvelteKit v2 |
+| --- | --- | --- |
+| [Fit](fit.png) · 30 kWh/100 mi, 300 mi, 20% reserve, 40 mi/day, 10 h, 12,000 mi/year, 30 mpg, $3.30/gal, $0.15/kWh | Strong everyday fit, 240 mi usable, 8.6/1.7 h, $65/month saved | Strong everyday fit, 240 mi usable, 8.6/1.7 h, $65/month saved |
+| [Savings](calculator.png) · 25 kWh/100 mi, 10,000 mi/year, 25 mpg, $3.50/gal, $0.15/kWh | $1,400 gas, $375 electric, $1,025 saved | $1,400 gas, $375 electric, $1,025 saved |
+| [Level 2](level2-calculator.png) · 25 kWh/100 mi, 40 mi/day, 6 h | 7.14/1.39 h, Level 2 recommended | 7.14/1.39 h, Level 2 recommended |
+
+Energy is miles × EPA combined kWh/100 mi ÷ 100. Savings subtract electricity costs from gallons × price, using unrounded costs. Divide daily energy by 1.4 and 7.2 kW. Fit compares exact hours and rounds half up. Both standalone tools round ties to even. Level 2 compares rounded hours and now warns if even 240 V falls short. Missing EPA range stays unknown. The forms bound unusually large mileage and price inputs. The vehicle picker requires JavaScript.
+
+Fit retains the 80 kW and 25 mile thresholds. Counts can change because v2 uses all qualifying mapped stations in the current import around the centroid of station points matching the ZIP or city, replacing the capped remote nearest search. This can skew toward charger clusters. An unmatched or ambiguous place yields unavailable coverage. The map link filters by place, so its results can differ from the radius count.
+
+### Remaining v1 inventory before cutover
+
+| Django surface | v2 status and gaps |
+| --- | --- |
+| Home, error pages and navigation | Map landing page and framework errors replace the marketing home and custom errors. |
+| Three vehicle tools and EPA job | Public paths and Fit query names retained. The picker uses the active catalog directly. Legacy manufacturer and model JSON endpoints and their aliases are absent. No legacy ElectricVehicle import. |
+| Station list and status submissions | Map, filters, station pages and reports replace nearest search and signed-in status posts. Old station search links, status write endpoint and historical status records need disposition. |
+| Login, logout, registration and admin | ATProto sessions replace password accounts. No account migration, Django admin equivalent, submission history or staff calculator reports. Moderation uses indexer commands. |
+| Charging networks | Leaderboard, methodology, export and refresh exist. Network detail slugs, embed, legacy status command and historical Django snapshots have no direct equivalent. |
+| Operations | Django Cloud Build, Cloud Run jobs and database remain separate. Scheduling, redirects, migration, backups and rollback rehearsal remain release work. |

@@ -1,0 +1,4 @@
+id,year,make,model,atvType,fuelType1,combE,range,drive,charge120,charge240,createdOn,modifiedOn,basemodel
+50001,2026,Example Motors,Long Range,EV,Electricity,30,300,AWD,40,8,2025-01-01,2025-01-15,Long Range
+50002,2026,Example Motors,Compact,EV,Electricity,22,,FWD,,,,,Compact
+50123,2025,Tesla,Model 3 Long Range,EV,Electricity,25,346,All-Wheel Drive,40,8,Tue Jan 01 00:00:00 EST 2025,2025-01-15,Model 3

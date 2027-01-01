@@ -257,7 +257,7 @@
 />
 <main class="flex h-dvh flex-col bg-white">
   <header
-    class="flex items-center gap-3 bg-[#103836] px-4 py-4 text-white sm:px-7"
+    class="flex flex-wrap items-center gap-2 bg-[#103836] px-2 py-4 text-white sm:gap-3 sm:px-7"
   >
     <div class="flex items-center gap-1 text-2xl font-black tracking-tight">
       <svg
@@ -275,10 +275,10 @@
     >
       Fast chargers
     </h1>
-    <a
-      href="/charging-networks"
-      class="ml-auto py-2 text-sm font-bold underline"
-    >
+    <a href="/fit-report" class="ml-auto py-2 text-sm font-bold underline">
+      EV tools
+    </a>
+    <a href="/charging-networks" class="py-2 text-sm font-bold underline">
       Networks
     </a>
     <span

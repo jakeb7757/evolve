@@ -1,4 +1,5 @@
 import {
+  numeric,
   bigint,
   boolean,
   pgTable,
@@ -192,3 +193,23 @@ export const recordFlags = pgTable(
     index("flag_rate").on(t.reporter, t.created),
   ],
 );
+
+export const vehicles = pgTable("vehicles", {
+  epaId: integer("epa_id").primaryKey(),
+  year: integer("model_year").notNull(),
+  manufacturer: text().notNull(),
+  model: text().notNull(),
+  baseModel: text("base_model").notNull(),
+  drivetrain: text().notNull(),
+  range: integer("epa_range_miles"),
+  efficiency: numeric("combined_kwh_per_100_miles").notNull(),
+  hours120: numeric("charge_hours_120v"),
+  hours240: numeric("charge_hours_240v"),
+  created: date("source_created_at"),
+  modified: date("source_modified_at"),
+  active: boolean("is_active").notNull(),
+  demo: boolean().notNull(),
+  synced: timestamp("last_synced_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
