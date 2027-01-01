@@ -1,5 +1,7 @@
 # Evolve
 
+> **Evolve 2.0** — [Run the keyless station map](docs/v2/README.md). The instructions below cover Django v1.
+
 Evolve is a practical decision toolkit for drivers considering an electric
 vehicle. It combines EPA vehicle data, personalized cost and charging
 calculations, and nearby public fast-charging coverage in a responsive Django

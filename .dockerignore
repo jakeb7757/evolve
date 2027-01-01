@@ -9,3 +9,8 @@ db.sqlite3
 .pytest_cache
 *.egg-info
 /.venv/
+node_modules
+.svelte-kit
+apps
+packages
+compose.yaml
