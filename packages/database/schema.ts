@@ -71,6 +71,7 @@ export const snapshots = pgTable(
     city: text(),
     state: text(),
     zip: text(),
+    facilityType: text("facility_type"),
     network: text().notNull(),
     ports: integer().notNull(),
     ccs: integer().notNull(),

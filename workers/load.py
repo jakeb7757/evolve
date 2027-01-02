@@ -30,7 +30,7 @@ def load(db, content):
     run = db.execute(
         """INSERT INTO import_runs (digest, data_date) VALUES (%s, '2026-07-27')
            ON CONFLICT (digest) DO NOTHING RETURNING id""",
-        (hashlib.sha256(b"places-v1:" + content).hexdigest(),),
+        (hashlib.sha256(b"places-v2:" + content).hexdigest(),),
     ).fetchone()
     if not run:
         return "Fixture already loaded"
@@ -57,9 +57,9 @@ def load(db, content):
         address = ", ".join(filter(None, (s.street_address, s.city, s.state)))
         db.execute(
             """INSERT INTO station_snapshots
-               (run_id,station_id,name,address,city,state,zip,network,ports,ccs,chademo,j3400,mcs,power,location)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::geometry)""",
-            (run[0], station_id, s.station_name, address, s.city, s.state, s.zip_code, network, s.dc_fast_port_count,
+               (run_id,station_id,name,address,city,state,zip,facility_type,network,ports,ccs,chademo,j3400,mcs,power,location)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::geometry)""",
+            (run[0], station_id, s.station_name, address, s.city, s.state, s.zip_code, s.facility_type, network, s.dc_fast_port_count,
              s.ccs_connector_count, s.chademo_connector_count, s.j3400_connector_count,
              s.mcs_connector_count, s.max_power_kw, location),
         )

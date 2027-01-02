@@ -153,8 +153,40 @@ test("city, ZIP, station and compatibility filters precede the limit", async () 
     assert.equal(data.truncated, false, query);
     assert.equal(data.features[0]?.properties.externalId, id, query);
   }
-  for (const query of ["connector=no", "minPower=-1", "q=a&q=b", "q=%00"])
+  for (const query of [
+    "radius=0",
+    "radius=26",
+    "radius=5&radius=10",
+    "hideDealers=no",
+    "connector=no",
+    "minPower=-1",
+    "q=a&q=b",
+    "q=%00",
+  ])
     assert.equal((await fetch(url + query)).status, 400);
+});
+
+test("radius crosses ZIP boundaries, ranks before the cap and retains unknown facilities", async () => {
+  const nearby = async (query) => {
+    const response = await fetch(endpoint + "?bbox=-180,-90,180,90&" + query);
+    assert.equal(response.status, 200);
+    return (await response.json()).features.map((f) => f.properties);
+  };
+  const [alpha] = await nearby("q=73069");
+  assert.equal(alpha.externalId, "1001");
+  assert.ok(alpha.distanceMiles > 19 && alpha.distanceMiles < 20);
+  assert.deepEqual(await nearby("q=73069&radius=10"), []);
+  assert.equal((await nearby("q=Oklahoma+City%2COK"))[0].externalId, "1001");
+  const query = "q=74010&radius=100";
+  assert.deepEqual(
+    (await nearby(query)).map((p) => p.externalId),
+    ["1003", "1009", "1001"],
+  );
+  assert.equal(
+    (await nearby(query + "&limit=1&hideDealers=true"))[0].externalId,
+    "1009",
+  );
+  assert.deepEqual(await nearby("q=Tulsa&hideDealers=true"), []);
 });
 
 test("shared search, keyboard selection and permanent station page", async (t) => {
@@ -210,6 +242,18 @@ test("phone search and list still work after location denial", async (t) => {
   await page.getByText("Use my location").tap();
   await page.getByText(/Location unavailable/).waitFor();
   assert.equal(page.url(), base + "/");
+  assert.equal(await page.locator("[name=radius]").inputValue(), "25");
+  await page.getByRole("searchbox").fill("74010");
+  await page.locator("[name=radius]").selectOption("100");
+  await page.getByLabel("Hide dealerships").check();
+  await page.getByRole("button", { name: "Search" }).tap();
+  await page.getByText("2 stations in view").waitFor();
+  await page.getByText("List (2)").tap();
+  assert.match(
+    await page.locator("aside button").first().innerText(),
+    /60.4 mi/,
+  );
+  assert.equal(await page.getByLabel("Hide dealerships").isChecked(), true);
   await page.getByRole("searchbox").fill("Denver");
   await page.getByRole("button", { name: "Search" }).tap();
   await page.getByText("1 station in view").waitFor();

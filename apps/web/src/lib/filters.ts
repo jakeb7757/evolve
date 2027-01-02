@@ -24,8 +24,15 @@ export function parseFilters(params: URLSearchParams): Filters {
   const power = get("minPower");
   if (power && !/^\d{1,4}$/.test(power))
     error(400, "Expected whole kW between 0 and 9999");
+  const radius = get("radius") || "25";
+  if (!["5", "10", "25", "50", "100"].includes(radius))
+    error(400, "Invalid radius");
+  const dealers = get("hideDealers");
+  if (dealers && dealers !== "true") error(400, "Invalid dealership filter");
   return {
-    q: get("q"),
+    q: get("q").replace(/\s*,\s*/, ", "),
+    radius: Number(radius),
+    hideDealers: dealers === "true",
     network: get("network"),
     connector,
     minPower: power ? Number(power) : null,
