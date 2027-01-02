@@ -3,7 +3,7 @@ ID,Station Name,Street Address,City,State,ZIP,Latitude,Longitude,Status Code,Acc
 1001,Alpha Plaza,1 Main St,Example City,OK,73000,35.5,-97.5,E,public,SHOPPING_CENTER,Tesla,8,2,"150, 250",0,,0,,0,
 1001,Alpha Plaza,1 Main St,Example City,OK,73000,35.5,-97.5,E,public,SHOPPING_CENTER,Tesla,8,1,350,0,,0,,0,
 1002,Beta Travel Stop,2 Road Ave,Austin,tx,73301,30.2,-97.7,E,public,TRAVEL_CENTER,Tesla,4,0,,1,50,4,250,0,
-1003,Gamma Garage,,Tulsa,OK,74101,36.1,-95.9,E,public,PARKING_GARAGE,Electrify America,2,2,150,0,,0,,0,
+1003,Gamma Garage,,Tulsa,OK,74101,36.1,-95.9,E,public,CAR_DEALER,Electrify America,2,2,150,0,,0,,0,
 1004,Missing Power,4 Blank Rd,Denver,CO,80014,39.7,-104.9,E,public,,Electrify America,1,1,,0,,0,,0,
 1005,Planned Site,5 Future Way,Phoenix,AZ,85001,33.4,-112.0,P,public,,IONNA,12,12,350,0,,0,,0,
 1006,Temporarily Closed,6 Repair Ln,Reno,NV,89501,39.5,-119.8,T,public,,IONNA,6,6,350,0,,0,,0,

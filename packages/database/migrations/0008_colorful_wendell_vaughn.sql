@@ -1,0 +1,1 @@
+ALTER TABLE "station_snapshots" ADD COLUMN "facility_type" text;

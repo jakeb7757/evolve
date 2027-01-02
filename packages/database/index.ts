@@ -1,3 +1,4 @@
+import { placeCenter } from "./places";
 import { community } from "./community";
 import type { RecordData } from "../lexicons/checkin";
 import postgres from "postgres";
@@ -10,6 +11,7 @@ export type Bounds = [number, number, number, number];
 export type Station = {
   id: string;
   zip: string | null;
+  distanceMiles: number | null;
   externalId: string;
   name: string | null;
   network: string;
@@ -31,41 +33,82 @@ const currentRun = db`(
 
 export type Filters = {
   q: string;
+  radius: number;
+  hideDealers: boolean;
   network: string;
   connector: "ccs" | "chademo" | "j3400" | "mcs" | "";
   minPower: number | null;
 };
 
-function matching({ q, network, connector, minPower }: Filters) {
+async function searchOrigin(q: string) {
+  let center = placeCenter(q);
+  // A bare city may span states or be part of a station name (e.g. Plaza).
+  if (q && !q.includes(",") && !/^\d{5}$/.test(q)) {
+    const [row] = await db`SELECT array_agg(DISTINCT upper(state)) FILTER
+       (WHERE lower(city)=lower(${q}) AND state IS NOT NULL) states,
+       bool_or(strpos(lower(name), lower(${q})) > 0) named
+       FROM station_snapshots JOIN ${currentRun} r ON run_id=r.id
+       WHERE location IS NOT NULL`;
+    if (row.states?.length === 1)
+      center = placeCenter(q + ", " + row.states[0]);
+    else if (row.named || row.states) return;
+  }
+  return center;
+}
+
+function geography(center: NonNullable<Origin>) {
+  return db`ST_SetSRID(ST_MakePoint(${center.longitude}, ${center.latitude}),4326)::geography`;
+}
+
+type Origin = Awaited<ReturnType<typeof searchOrigin>>;
+
+function matching(
+  { q, network, connector, minPower, radius, hideDealers }: Filters,
+  origin: Origin,
+) {
   return db`
+ ${hideDealers ? db`AND upper(replace(trim(facility_type), ' ', '_')) IS DISTINCT FROM 'CAR_DEALER'` : db``}
  ${network ? db`AND network = ${network}` : db``}
  ${connector ? db`AND ${db(connector)} > 0` : db``}
  ${minPower !== null ? db`AND power >= ${minPower}` : db``}
  ${
-   /^\d{5}$/.test(q)
-     ? db`AND left(zip,5)=${q}`
-     : q
-       ? db`AND (
+   origin
+     ? db`AND ST_DWithin(location::geography, ${geography(origin)}, ${radius * 1609.344})`
+     : /^\d{5}$/.test(q)
+       ? db`AND left(zip,5)=${q}`
+       : q
+         ? db`AND (
  strpos(lower(name), lower(${q})) > 0 OR
  lower(city) = lower(${q}) OR
  lower(city || ', ' || state) = lower(${q})
  )`
-       : db``
+         : db``
  }`;
 }
 
-export async function networks() {
-  const rows = await db`SELECT DISTINCT network FROM station_snapshots
- JOIN ${currentRun} r ON run_id=r.id WHERE location IS NOT NULL ORDER BY network`;
-  return rows.map((row) => String(row.network));
+export async function searchOptions() {
+  const rows =
+    await db`SELECT network, bool_or(facility_type IS NOT NULL) AS classified FROM station_snapshots
+ JOIN ${currentRun} r ON run_id=r.id WHERE location IS NOT NULL GROUP BY network ORDER BY network`;
+  return {
+    options: rows.map((row) => String(row.network)),
+    hasFacilities: rows.some((row) => row.classified),
+  };
 }
 
 export async function searchBounds(filters: Filters): Promise<Bounds | null> {
+  const origin = await searchOrigin(filters.q);
   const [row] =
     await db`SELECT ST_XMin(box) w, ST_YMin(box) s, ST_XMax(box) e, ST_YMax(box) n
  FROM (SELECT ST_Extent(location) box FROM station_snapshots
- JOIN ${currentRun} r ON run_id=r.id WHERE location IS NOT NULL ${matching(filters)}) matches`;
-  return row.w === null ? null : [row.w, row.s, row.e, row.n];
+ JOIN ${currentRun} r ON run_id=r.id WHERE location IS NOT NULL ${matching(filters, origin)}) matches`;
+  if (row.w !== null) return [row.w, row.s, row.e, row.n];
+  // Keep an empty search near the requested place.
+  if (!origin) return null;
+  const { longitude: x, latitude: y } = origin;
+  const dy = filters.radius / 69;
+  const dx = dy / Math.cos((y * Math.PI) / 180);
+  return [x - dx, y - dy, x + dx, y + dy];
 }
 
 export async function stationsInBounds(
@@ -74,21 +117,23 @@ export async function stationsInBounds(
   filters?: Filters,
   stationId?: string,
 ) {
+  const origin = filters && (await searchOrigin(filters.q));
   const rows = await db<(Station & { x: number; y: number })[]>`
  SELECT r.source, r.data_date::text AS "dataDate", stations.*
  FROM ${currentRun} r
  LEFT JOIN LATERAL (
    SELECT station_id AS id, ST_X(location) AS x, ST_Y(location) AS y,
           external_id AS "externalId", name, address, zip, network, ports,
-          ccs, chademo, j3400, mcs, power
+          ccs, chademo, j3400, mcs, power,
+          ${origin ? db`ST_Distance(location::geography, ${geography(origin)}) / 1609.344` : db`NULL::float8`} AS "distanceMiles"
    FROM station_snapshots JOIN source_ids USING (station_id)
    WHERE namespace=r.source AND run_id=r.id
      AND location && ST_MakeEnvelope(${west},${south},${east},${north},4326)
-     ${filters ? matching(filters) : db``}
+     ${filters ? matching(filters, origin) : db``}
      ${stationId ? db`AND station_id=${stationId}` : db``}
-   ORDER BY station_id LIMIT ${limit + 1}
+   ORDER BY "distanceMiles", station_id LIMIT ${limit + 1}
  ) stations ON true
- ORDER BY stations.id`;
+ ORDER BY stations."distanceMiles", stations.id`;
   return {
     source: rows[0]?.source ?? null,
     type: "FeatureCollection",

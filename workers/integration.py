@@ -87,6 +87,10 @@ class RefreshTests(unittest.TestCase):
             SELECT city, state, zip FROM station_snapshots JOIN source_ids USING (station_id)
             WHERE namespace='nlr' AND external_id='1002'
         """).fetchone(), ("Amarillo", "TX", "79101"))
+        self.assertEqual(self.db.execute("""
+            SELECT facility_type FROM station_snapshots JOIN source_ids USING (station_id)
+            WHERE namespace='nlr' AND external_id='1003'
+        """).fetchone(), ("CAR_DEALER",))
         self.assertEqual(report["excluded_status_rows"], 2)
         self.assertEqual(report["inactive"], ["FCN"])
         self.assertIn("FLO", report["configured_networks_missing_from_catalog"])

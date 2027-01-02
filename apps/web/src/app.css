@@ -40,7 +40,7 @@ button {
 form label {
   font-weight: 600;
 }
-form input,
+form input:not([type="checkbox"]),
 form select {
   display: block;
   width: 100%;

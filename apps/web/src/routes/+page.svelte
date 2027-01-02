@@ -347,7 +347,32 @@
         />
       </label>
     </div>
+    <div class="flex items-end gap-4">
+      <label class="w-24">
+        Radius
+        <select name="radius" value={page.filters.radius}>
+          {#each [5, 10, 25, 50, 100] as miles}
+            <option value={miles}>{miles} mi</option>
+          {/each}
+        </select>
+      </label>
+      <label class="flex items-center gap-2 h-11 cursor-pointer">
+        <input
+          type="checkbox"
+          class="size-5 accent-teal-800"
+          name="hideDealers"
+          value="true"
+          checked={page.filters.hideDealers}
+        />
+        Hide dealerships
+      </label>
+    </div>
   </form>
+  {#if page.filters.hideDealers && !page.hasFacilities}
+    <p role="status" class="bg-amber-50 px-3 py-2 text-sm text-amber-950">
+      Dealerships may still appear. This station import has no facility types.
+    </p>
+  {/if}
   <div class="flex items-center px-3 gap-3 text-sm">
     <a
       href="/"
@@ -381,12 +406,17 @@
       id="results"
       aria-label="Stations in view"
       class={[
-        "absolute inset-0 z-10 overflow-auto bg-white md:static md:block md:w-80",
+        "absolute inset-0 z-40 overflow-auto bg-white md:static md:block md:w-80",
         listOpen ? "block" : "hidden",
       ]}
     >
       <h2 class="px-4 py-3 font-bold bg-slate-50">
         Stations in view · {results.length}
+        {#if results[0]?.distanceMiles != null}
+          <span class="block text-xs font-normal text-slate-600">
+            Straight-line miles from {page.filters.q}
+          </span>
+        {/if}
       </h2>
       <ul>
         {#each results as station (station.id)}
@@ -398,6 +428,11 @@
             >
               <span class="block text-xs font-semibold text-teal-800">
                 {station.network}
+                {#if station.distanceMiles != null}
+                  <span class="float-right text-slate-700">
+                    {station.distanceMiles.toFixed(1)} mi
+                  </span>
+                {/if}
               </span>
               <strong class="block text-base">
                 {station.name || "Station " + station.externalId}
