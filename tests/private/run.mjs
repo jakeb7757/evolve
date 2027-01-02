@@ -97,6 +97,30 @@ async function run() {
   await page.goto(station);
   await page.getByText("My private reports").tap();
   await page.getByLabel("Handle").waitFor();
+  if (process.env.EVOLVE_TEST_CHECKINS !== "1") {
+    // Denied consent and an unexpected issuer must consume the pending
+    // state without contacting the token endpoint or creating a session.
+    for (const denial of [
+      { iss: issuer, error: "access_denied" },
+      { iss: "https://wrong.invalid", code: "alice" },
+    ]) {
+      const start = await post(ctx, "login", { handle: "alice.test" });
+      assert.equal(start.status(), 303);
+      const state = new URL(start.headers().location).searchParams.get("state");
+      assert.ok(state);
+      const count = calls.length;
+      for (const params of [denial, { iss: issuer, code: "alice" }]) {
+        const response = await ctx.request.get(
+          base + "/oauth/callback?" + new URLSearchParams({ ...params, state }),
+          { maxRedirects: 0 },
+        );
+        assert.equal(response.status(), 400);
+        assert.equal(response.headers()["cache-control"], "no-store");
+      }
+      assert.equal(calls.length, count);
+      assert.equal((await post(ctx, "save", {})).status(), 401);
+    }
+  }
   await login(ctx, "alice");
   if (process.env.EVOLVE_TEST_CHECKINS === "1") {
     const { checkSharing } = await import("./sharing.mjs");
@@ -178,22 +202,17 @@ async function run() {
   await page.getByText("History at this station (0)").waitFor();
   await db`UPDATE sessions SET expires=now() WHERE did=${bob}`;
   assert.equal((await post(other, "save", data)).status(), 401);
-  // Three sign-ins above consumed half the per-address allowance.
-  for (let i = 0; i < 3; i++) {
-    assert.equal(
-      (await post(ctx, "login", { handle: "invalid" })).status(),
-      400,
-    );
-  }
+  // Five sign-in starts above leave one request before throttling.
+  assert.equal((await post(ctx, "login", { handle: "invalid" })).status(), 400);
   const blocked = await post(other, "login", { handle: "bob.test" });
   assert.equal(blocked.status(), 429);
   assert.ok(Number(blocked.headers()["retry-after"]) > 0);
-  // Ten callback requests above, including invalid states and replays.
-  for (let i = 0; i < 11; i++) {
+  // Fourteen callbacks above include denied consent and replay attempts.
+  for (let i = 0; i < 7; i++) {
     const response = await ctx.request.get(base + "/oauth/callback", {
       headers: { "x-forwarded-for": "192.0.2." + i },
     });
-    assert.equal(response.status(), i === 10 ? 429 : 400);
+    assert.equal(response.status(), i === 6 ? 429 : 400);
   }
   assert.equal((await ctx.request.get(station)).status(), 200);
   console.log("Private report checks passed");

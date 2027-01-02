@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import socket
 import subprocess
@@ -71,7 +72,19 @@ def smoke(directory):
         run("compose", "restart", "web")
         run("up")
         assert station() == before
+        # A burst of cold browser loads must leave room for API calls.
+        with urlopen(url, timeout=5) as response:
+            chunks = re.findall(r"_app/immutable/entry/[\w.-]+\.js", response.read().decode())
+        assert chunks
+
+        def asset(i):
+            with urlopen(url + "/" + chunks[i % len(chunks)], timeout=10) as response:
+                return response.status
+
         with ThreadPoolExecutor(max_workers=16) as pool:
+            assert set(pool.map(asset, range(64))) == {200}
+            assert probe(1) == 200
+            time.sleep(1)  # Refill the shared gateway budget before throttling.
             statuses = set(pool.map(probe, range(100)))
         assert statuses == {200, 429}, statuses
         time.sleep(3)
